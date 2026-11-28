@@ -343,6 +343,8 @@ DSR = {"linear": "brats_ir3c_downstream_20260907_122522",
        "SAINT": "IR3C_LPIPS/downstream",
        "IR3_matched": "IR3C_MedIA_P2_matched_downstream"}
 SHOW = os.path.join(C.ROOT, "runs/IR3C_MedIA_P9_bgmask_downstream/showcase")
+#: brain-masked SAINT FLAIR + prediction and the brain-masked complete-input reference (P11b)
+SHOW_BM = os.path.join(C.ROOT, "runs/IR3C_MedIA_P11b_seg_showcase")
 LAB_COL = {1: "#0072B2", 2: "#009E73", 3: "#E69F00"}     # NCR, oedema, enhancing
 
 
@@ -367,14 +369,14 @@ def fig_seg():
                            f"{S}_original_complete_R0-pred-seg.nii.gz"))
     cols = [("ref", "Complete FLAIR"), ("linear", "Linear"), ("I3Net", "I$^3$Net"),
             ("SAINT", "SAINT"), ("IR3_matched", "IR3C (ours)"),
-            ("SAINT_bg0", "SAINT, background\nset to zero")]
+            ("SAINT_bm", "SAINT,\nbrain-masked")]
     vols, labs = {}, {}
     for m, _ in cols:
         if m == "ref":
             vols[m], labs[m] = raw, ref_lab
-        elif m == "SAINT_bg0":
-            vols[m] = _nii_arr(os.path.join(SHOW, f"{S}_SAINT_R{R}_bgzero-t2f.nii.gz"))
-            labs[m] = _nii_arr(os.path.join(SHOW, f"{S}_SAINT_R{R}_bgzero-pred-seg.nii.gz"))
+        elif m == "SAINT_bm":
+            vols[m] = _nii_arr(os.path.join(SHOW_BM, f"{S}_SAINT_R{R}_brainmask-t2f.nii.gz"))
+            labs[m] = _nii_arr(os.path.join(SHOW_BM, f"{S}_SAINT_R{R}_brainmask-pred-seg.nii.gz"))
         else:
             vols[m] = _nii_arr(run(DSR[m], "recon_nifti", S, f"{S}_R{R}_U0_{m}-t2f.nii.gz"))
             labs[m] = _nii_arr(run(DSR[m], "pred_seg", S, f"{S}_{m}_R{R}-pred-seg.nii.gz"))
@@ -387,7 +389,9 @@ def fig_seg():
         a, b = a > 0, b > 0
         return 2 * (a & b).sum() / max(a.sum() + b.sum(), 1)
 
-    wt = {m: float(dice(labs[m], ref_lab)) for m, _ in cols}
+    # the brain-masked column is scored as in Table 6: against the brain-masked reference
+    ref_bm = _nii_arr(os.path.join(SHOW_BM, f"{S}_complete_brainmask-pred-seg.nii.gz"))
+    wt = {m: float(dice(labs[m], ref_bm if m == "SAINT_bm" else ref_lab)) for m, _ in cols}
     frac = {m: float((vols[m][bg] > 0).mean()) for m, _ in cols}
     box = np.where((raw[:, :, z] > 0))
     x0, x1 = max(box[0].min() - 12, 0), box[0].max() + 13

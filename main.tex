@@ -757,7 +757,9 @@ reference tumour; orange marks voxels outside the head (zero in the acquired FLA
 reconstruction makes nonzero. The percentage is over the whole volume. Bottom: prediction
 of the frozen segmenter from that FLAIR with the other three contrasts unchanged, and whole-
 volume WT Dice against the prediction from the complete input. The last column is the same
-SAINT reconstruction with the air set to zero and nothing inside the head changed.}
+SAINT reconstruction masked with the brain mask of the three fully acquired contrasts, as in
+Table~\ref{tab:downstream}; its Dice is against the prediction from the equally masked
+complete input.}
 \label{fig:seg}
 \end{figure*}
 
