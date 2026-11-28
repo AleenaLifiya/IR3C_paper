@@ -1,12 +1,12 @@
 \begin{table*}[pos=t]
-\caption{Background control for the downstream endpoint (BraTS-GLI, U0, $n=88$). ``Air'' is the percentage of voxels outside the head (zero in the acquired FLAIR) that are nonzero in the restored reconstruction; the segmenter z-scores each channel over its nonzero voxels, so these voxels change its normalisation. WT Dice is against the network's prediction on the complete input, for the reconstruction as given (WT, as in Table~\ref{tab:downstream}) and after setting the air voxels to zero (WT$_{\mathrm{air}=0}$). Nothing inside the head is changed. Re-segmenting the unmodified reconstructions reproduces the archived Dice exactly.}
+\caption{Background control for the downstream endpoint (BraTS-GLI, U0, $n=88$). ``Air'' is the percentage of voxels outside the head (zero in the acquired FLAIR) that are nonzero in the restored reconstruction; the segmenter z-scores each channel over its nonzero voxels, so these voxels change its normalisation. WT Dice is against the network's prediction on the complete input, for the pipeline as given, without a brain mask (WT), and with every FLAIR input masked by the brain mask of the three fully acquired contrasts (WT$_{\mathrm{brain}}$, as in Table~\ref{tab:downstream}). Re-segmenting the unmodified reconstructions reproduces the archived Dice exactly.}
 \label{tab:bgmask}
 \small
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccccc@{}}
 \toprule
  & \multicolumn{3}{c}{$R=2$} & \multicolumn{3}{c}{$R=4$} & \multicolumn{3}{c}{$R=8$} \\
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}
-Method & Air (\%) & WT & WT$_{\mathrm{air}=0}$ & Air (\%) & WT & WT$_{\mathrm{air}=0}$ & Air (\%) & WT & WT$_{\mathrm{air}=0}$ \\
+Method & Air (\%) & WT & WT$_{\mathrm{brain}}$ & Air (\%) & WT & WT$_{\mathrm{brain}}$ & Air (\%) & WT & WT$_{\mathrm{brain}}$ \\
 \midrule
 Linear & 0.2 & 0.991 & 0.992 & 0.7 & 0.977 & 0.980 & 1.6 & 0.947 & 0.951 \\
 Bicubic & 0.2 & 0.993 & 0.994 & 0.7 & 0.981 & 0.984 & 1.6 & 0.949 & 0.955 \\

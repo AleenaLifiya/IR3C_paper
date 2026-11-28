@@ -265,7 +265,7 @@ def fig_uniform():
 def fig_families():
     """Job: show that the IR3C margin holds on every irregular family and is largest where
     gaps are longest, alongside the methods that can be run there."""
-    keys = ["Cubic spline", "DCSRN", "ArSSR", "IR3C"]
+    keys = ["Cubic spline", "DCSRN", "SAINT", "ArSSR", "I3Net", "IR3C"]
     fig, axs = plt.subplots(1, 3, figsize=(DOUBLE, 2.1), sharey=False)
     x = np.arange(len(C.FAMILIES))
     for j, (ax, ds) in enumerate(zip(axs, C.DATASETS)):
@@ -277,7 +277,7 @@ def fig_families():
                 b = C.per_subject(ds, specs["Linear"], [f])
                 d = (a - b).dropna()
                 m.append(d.mean()); e.append(ci(d))
-            plot_series(ax, x, m, e, k, dx=(k_i - 1.5) * 0.07)
+            plot_series(ax, x, m, e, k, dx=(k_i - 2.5) * 0.06)
         ax.axhline(0, color=GREY, lw=0.9, zorder=1)
         ax.axvspan(-0.5, 0.5, color="#f3f5f7", zorder=0, lw=0)
         ax.set_xticks(x); ax.set_xticklabels(C.FAMILIES)
@@ -287,8 +287,12 @@ def fig_families():
             ax.set_ylabel(r"$\Delta$PSNR vs. linear (dB)")
         ax.set_title(C.DS_LABEL[ds], loc="left", fontsize=7.5, color=INK, pad=3)
         panel(ax, "abc"[j], x=-0.04, y=1.0)
-    axs[1].legend(handles=legend_handles(keys + ["Linear"]), ncol=5, loc="upper center",
-                  bbox_to_anchor=(0.5, -0.30), columnspacing=1.3)
+    hs = legend_handles(keys + ["Linear"])
+    for h in hs:   # U1-U6 through the imputation workaround (P12)
+        if h.get_label() in ("SAINT", "I$^3$Net"):
+            h.set_label(h.get_label() + " + imputation")
+    axs[1].legend(handles=hs, ncol=7, loc="upper center",
+                  bbox_to_anchor=(0.5, -0.30), columnspacing=1.0)
     fig.subplots_adjust(wspace=0.28)
     save(fig, "fig4_families")
 
@@ -334,36 +338,39 @@ def fig_rejection():
 
 # =========================================================================== Fig. 6
 def fig_downstream():
-    """Job: show that downstream consistency does not follow PSNR: SAINT is close to IR3C
-    in PSNR but falls away from the complete-input segmentation as R grows."""
+    """Job: show downstream consistency on the brain-masked pipeline against the per-R
+    ceiling of a perfect reconstruction (P11 + P14): SAINT and IR3C sit together, closest to
+    the ceiling, and every method falls away from it as R grows."""
     import pandas as pd
-    d = pd.read_csv(os.path.join(C.ROOT, "runs/IR3C_MedIA_P2_matched_downstream/"
-                                         "downstream_segmentation_per_volume.csv"))
-    floor = d[d.method == "gt_roundtrip"]
-    meth = [("linear", "Linear"), ("DCSRN_mixed", "DCSRN"), ("ArSSR", "ArSSR"),
-            ("I3Net", "I3Net"), ("SAINT", "SAINT"), ("IR3_matched", "IR3C")]
+    d = pd.read_csv(os.path.join(C.ROOT, "runs/IR3C_MedIA_P11_brainmask_downstream/"
+                                         "per_volume.csv"))
+    ce = pd.read_csv(os.path.join(C.ROOT, "runs/IR3C_MedIA_P14_roundtrip_ceiling/"
+                                          "per_volume.csv"))
+    meth = [("linear", "Linear"), ("DCSRN_mixed", "DCSRN"), ("SAINT", "SAINT"),
+            ("ArSSR", "ArSSR"), ("I3Net", "I3Net"), ("IR3_matched", "IR3C")]
     fig, axs = plt.subplots(1, 3, figsize=(DOUBLE, 2.05))
     for j, (ax, k) in enumerate(zip(axs, ("WT", "TC", "ET"))):
         for k_i, (m, key) in enumerate(meth):
             mu, e = [], []
             for R in C.TRAIN_R:
-                s = d[(d.method == m) & (d.R == R)][f"{k}_Dice"].dropna()
+                s = d[(d.method == m) & (d.R == R)][f"{k}_dice"].dropna()
                 mu.append(s.mean()); e.append(ci(s))
             plot_series(ax, [0, 1, 2], mu, e, key, dx=(k_i - 2.5) * 0.045)
-        fl = floor[f"{k}_Dice"].mean()
-        ax.axhline(fl, color=INK2, lw=0.7, ls=(0, (1, 1.5)), zorder=1)
+        cl = [ce[ce.R == R][f"{k}_dice"].mean() for R in C.TRAIN_R]
+        ax.plot([0, 1, 2], cl, color=INK2, lw=0.8, ls=(0, (1, 1.5)), marker="_", ms=8, zorder=1)
         ax.set_xticks([0, 1, 2]); ax.set_xticklabels(["2", "4", "8"])
         ax.set_xlim(-0.3, 2.3)
-        ax.set_ylim(0.6, 1.01)
+        ax.set_ylim(0.912, 1.0)
+        ax.set_yticks(np.arange(0.92, 0.995, 0.01))
         ax.set_xlabel("Reduction factor $R$")
         if j == 0:
             ax.set_ylabel("Dice vs. complete-input prediction")
         ax.set_title({"WT": "Whole tumour", "TC": "Tumour core",
                       "ET": "Enhancing tumour"}[k], loc="left", fontsize=7.5, pad=3)
         panel(ax, "abc"[j], x=-0.04, y=1.0)
-    hs = legend_handles(["Linear", "DCSRN", "ArSSR", "I3Net", "SAINT", "IR3C"])
-    hs.append(Line2D([], [], color=INK2, lw=0.7, ls=(0, (1, 1.5)),
-                     label="complete input, save\u2013reload"))
+    hs = legend_handles(["Linear", "DCSRN", "SAINT", "ArSSR", "I3Net", "IR3C"])
+    hs.append(Line2D([], [], color=INK2, lw=0.8, ls=(0, (1, 1.5)),
+                     label="ceiling (complete FLAIR)"))
     axs[1].legend(handles=hs,
                   ncol=7, loc="upper center", bbox_to_anchor=(0.5, -0.30), columnspacing=0.9)
     fig.subplots_adjust(wspace=0.28)

@@ -88,14 +88,17 @@ comparator trained under a matched budget. On uniform sampling at $R=2$, the uni
 specialist SAINT remains more accurate on all three datasets. When 20--30\% of the acquired
 slices are rejected, IR3C exceeds the best competitor, including SAINT with two prespecified
 workarounds, by 1.2--2.3\,dB on both brain datasets and by 0.8--1.3\,dB on the knee. On six
-irregular sampling families it exceeds every applicable method by 0.9--3.0\,dB, and leaving a
+irregular sampling families it exceeds every comparator, including SAINT and I$^3$Net run
+through an imputation workaround, by 0.9--2.9\,dB, and leaving a
 family out of training costs at most 0.08\,dB, except for long clustered gaps. Ablations on
 all three datasets locate the robustness. Removing the anchor costs 1.7\,dB, a non-zero
 initial correction costs 0.9\,dB and uniform-only training gives no gain over interpolation,
 whereas the explicit slice-geometry inputs and the bound on the correction can be removed
 without loss. In a downstream tumour segmentation, the largest Dice drops, for SAINT and
 I$^3$Net, are caused by low-level signal in the background outside the region that image
-metrics score, and they largely disappear when that background is set to zero. Anchoring on
+metrics score, and they disappear when the input is brain-masked. With the mask, IR3C and
+SAINT are equally consistent on uniform sampling, and after 30\% slice rejection IR3C
+preserves the segmentation best in 94--95\% of subjects. Anchoring on
 interpolation and training across slice patterns, rather than a new architecture, make
 missing-slice reconstruction robust to the slice pattern.
 \end{abstract}
@@ -110,7 +113,7 @@ To be added
 \item Uniform-grid specialists win at low sparsity but lose once slices are rejected
 \item Linear anchor, zero-init correction and mixed-pattern training drive robustness
 \item Explicit geometry inputs, the residual bound and a new backbone are not needed
-\item Background haze outside the scored region can break a downstream segmenter
+\item Background haze, not anatomy, breaks segmenters; IR3C leads after rejection
 \end{highlights}
 
 \begin{keywords}
@@ -193,7 +196,9 @@ removed without loss, the backbone only scales accuracy, and robustness carries 
 irregular families left out of training, except for long clustered gaps.
 \item \emph{Evaluation beyond image similarity.} The largest downstream segmentation
 failures come from low-level background signal outside the region that image metrics score,
-and a zero-background control removes them. LPIPS ranks the methods differently again.
+and a brain mask removes them. With the mask, IR3C matches SAINT on uniform sampling and
+preserves the segmentation better than every comparator after slice rejection. LPIPS ranks
+the methods differently again.
 \end{enumerate}
 
 Throughout the paper, the degradation removes slices from a dense reference volume. This is
@@ -416,9 +421,11 @@ kernel.
 \citep{peng2020saint} and \Ithree \citep{song2024i3net}. DCSRN is fully convolutional and is
 trained on the same mixed uniform and irregular masks as IR3C, so it can be evaluated on
 every family. ArSSR queries continuous coordinates and also accepts irregular masks. SAINT and
-\Ithree construct their inputs from a regular stride. They are evaluated on U0, and under
-rejection through the two workarounds described below; we do not assign them scores on
-patterns for which their inference is undefined.
+\Ithree construct their inputs from a regular stride, so their inference is defined only on
+U0. Under rejection they receive the two workarounds described below. On the irregular
+families U1--U6 they are run through workaround A with their frozen uniform checkpoints:
+every position of the stride-$R$ grid without an acquired slice is filled by linear
+interpolation, the model is run at $R$, and the acquired slices are copied back.
 
 \paragraph{Matched budget.} All learned methods use the same subject partitions, masks,
 intensity range and scored voxels. No baseline received more than 12,510 optimiser steps of
@@ -474,6 +481,18 @@ against the same network's prediction on the complete input. Because the test su
 from the BraTS validation release, which has no public labels, this endpoint measures how
 much a reconstruction changes the output of a fixed pipeline. It does not measure
 segmentation accuracy against expert labels.
+
+The BraTS volumes are skull-stripped, and the network z-scores each input channel over its
+nonzero voxels. Every FLAIR input, complete or reconstructed, is therefore masked with the
+brain mask of the three fully acquired contrasts (nonzero in T1, T1c or T2) before
+segmentation, as a skull-stripped pipeline would do; the mask uses no information from the
+missing FLAIR slices. Section~\ref{sec:res-downstream} also reports the pipeline without
+this mask. As a ceiling, the complete FLAIR is passed through the same path as a
+reconstruction at each $R$: forward intensity window, its inverse, and the acquired slices
+copied back from the original file. Its Dice is the consistency of a perfect
+reconstruction, and no method can be expected to exceed it except by chance. The same
+pipeline is applied after slice rejection (30\% of the acquired slices, random or burst,
+$R=2$ and 4).
 
 \subsection{Implementation}
 \label{sec:impl}
@@ -581,14 +600,19 @@ Appendix~\ref{app:reject}.}
 \label{sec:res-families}
 
 Table~\ref{tab:families} and Fig.~\ref{fig:families} report PSNR by sampling family. SAINT and
-\Ithree are not defined on irregular grids and are reported on U0 only. On every irregular
-family of every dataset, IR3C is better than every applicable method, and it is better in at
-least 99\% of subjects in each column. On U0 the ordering of Table~\ref{tab:uniform} carries
+\Ithree are run on U1--U6 through the imputation workaround (Section~\ref{sec:baselines}).
+On every irregular family of every dataset, IR3C is better than every comparator, and it is
+better in at least 99\% of subjects in each column. On U0 the ordering of Table~\ref{tab:uniform} carries
 over when pooled over $R$: IR3C is above SAINT by 0.21\,dB on BraTS-GLI (95\% CI 0.08 to
 0.34) and by 0.03\,dB on OAIZIB (0.02 to 0.03), and below it by 1.86\,dB on IXI-tiny, where
 SAINT's lead at $R=2$ and 4 dominates the pool. On the irregular families U1--U6, its margin over the strongest
-applicable comparator is 2.21--2.97\,dB on BraTS-GLI (over bicubic interpolation),
-0.86--1.69\,dB on OAIZIB (over ArSSR) and 1.39--2.90\,dB on IXI-tiny (over ArSSR). The margin is
+comparator is 1.75--2.90\,dB on BraTS-GLI (over SAINT with imputation, or \Ithree\ with
+imputation on U4 and U6), 0.86--1.69\,dB on OAIZIB and 1.39--2.90\,dB on IXI-tiny (over
+ArSSR on both). With imputation, SAINT keeps part of its uniform-grid advantage only on the
+evenly spread families: on U1 it is 0.6, 1.2 and 1.7\,dB above linear interpolation on
+BraTS-GLI, OAIZIB and IXI-tiny, and on the clustered family U4 it is within 0.4\,dB of it
+(Fig.~\ref{fig:families}). \Ithree\ with imputation stays close to linear interpolation
+on BraTS-GLI and IXI-tiny. The margin is
 largest on the clustered family U4, which has the longest gaps, on all three datasets.
 
 The classical methods behave differently from one another under irregular sampling. The
@@ -631,7 +655,7 @@ foreground area orthogonal to the first in-plane axis, displayed at physical asp
 Each mask has an image row and an error row ($|\text{error}|$ on missing slices only; one
 colour scale per mask and dataset). Numbers are the MAE over the foreground of the missing
 slices in the displayed plane. Ticks on the left edge of the reference mark kept slices.
-SAINT and \Ithree are not defined on these masks. The subject on each dataset is the one with the median IR3C gain over the
+SAINT and \Ithree\ are not shown: they are natively not defined on these masks, and with imputation they are within 0.5\,dB of linear interpolation on U4 (Table~\ref{tab:families}). The subject on each dataset is the one with the median IR3C gain over the
 best other method on U4, among the five showcase subjects (BraTS-GLI-00027-000, OAIZIB
 subject 408, IXI013-HH-1212). These reconstructions were recomputed from the frozen
 checkpoints for this figure; linear and IR3C reproduce the archived PSNR of every cell to
@@ -656,53 +680,72 @@ sparsity.
 \label{sec:res-downstream}
 
 Table~\ref{tab:downstream} and Fig.~\ref{fig:downstream} report how far each reconstruction
-moves the output of a frozen tumour segmentation network. The reference is the network's own
-prediction on the complete input; re-saving and reloading the complete volume gives WT Dice
-of 0.990, which is the noise floor of the pipeline. On the pipeline as given, IR3C has the highest WT Dice at every factor and is best or within 0.001 of the best in every TC and ET column (WT 0.993, 0.985 and 0.961 at $R=2$, 4 and 8), and its advantage over linear
-interpolation grows with sparsity (0.002, 0.007 and 0.013; Holm-adjusted $p<10^{-7}$ at every factor). The full-budget checkpoint changes WT Dice by at most 0.001, so this endpoint does not depend on the training budget. The classical interpolants stay close to IR3C on this endpoint even though they are
-more than 2\,dB lower in PSNR.
+moves the output of a frozen tumour segmentation network, with the brain mask applied to every
+input. The reference is the network's own prediction on the complete input. The ceiling, a
+perfect reconstruction sent through the same path, reaches WT Dice of 0.995, 0.993 and 0.991
+at $R=2$, 4 and 8. At $R=2$ the endpoint is saturated: SAINT and IR3C are within 0.001 of the
+ceiling, and SAINT exceeds it in 36\% of subjects, so differences at this factor are within
+the noise of the segmenter. At $R=8$ no method reaches the ceiling in any subject.
 
-The downstream ranking does not follow PSNR. SAINT is within 1\,dB of IR3C in PSNR on BraTS-GLI at
-$R=4$ and $R=8$ (Table~\ref{tab:uniform}) but falls to WT Dice of 0.831 and 0.816, with a
-complete miss (WT Dice 0) in some subjects. \Ithree, whose PSNR is close to linear
-interpolation, falls further, to 0.676 and 0.646.
+SAINT and IR3C are the two most consistent methods and are practically equal: SAINT is higher
+by 0.0005--0.0007 WT Dice (Wilcoxon $p<10^{-3}$ at every factor), and IR3C has the higher
+Dice in 17\%, 31\% and 83\% of subjects at $R=2$, 4 and 8. At $R=8$ both are 0.030 below the
+ceiling, against 0.040 for linear interpolation. IR3C is above linear and bicubic
+interpolation, DCSRN, ArSSR and \Ithree\ at every factor (by 0.0006--0.014; $p<10^{-8}$), and
+its advantage over linear interpolation grows with sparsity (0.002, 0.007 and 0.010). The
+full-budget checkpoint changes WT Dice by at most 0.001. Enhancing tumour at $R=8$ is the
+least stable column: the matched IR3C checkpoint is best (0.963), but the full-budget
+checkpoint and SAINT are at 0.952, so we do not read a ranking into it.
 
-The cause lies outside the region that the image metrics score (Table~\ref{tab:bgmask},
-Fig.~\ref{fig:seg}). The segmenter z-scores each input channel over its nonzero voxels, and
-the restored FLAIR maps any positive model output to at least the lower bound of the
-intensity window. A reconstruction that leaves low-level signal in the air around the head
-therefore adds those voxels to the normalisation as if they were tissue. SAINT does so for
-25--28\% of the air voxels at $R=4$ and 8, but for only 0.9\% at $R=2$, where its Dice is
-normal; \Ithree for 70--76\%, and DCSRN for 52\% at $R=4$, its worst factor. IR3C and the
-interpolants stay below 2\%. Across all methods, factors and subjects, the Dice change
-produced by removing this signal has a rank correlation of 0.84 with the fraction of air
-made nonzero. As a direct test, we set every voxel that is zero in the acquired FLAIR to zero
-in each archived reconstruction, changing nothing inside the head, and re-ran the frozen
-segmenter (re-segmenting the unmodified files reproduces the archived Dice exactly). The
-collapses disappear: SAINT recovers to WT Dice 0.987 and 0.962 at $R=4$ and 8, and \Ithree to
-0.983 and 0.952, and the complete misses vanish: the lowest subject is at 0.77 for SAINT and
-0.71 for \Ithree, comparable to the hardest subjects of every other method. After this control, IR3C and SAINT are
-practically equal (SAINT higher by 0.0005--0.0007 WT Dice), and IR3C remains above linear and
-bicubic interpolation, \Ithree and DCSRN at every factor (by 0.0006--0.014; Wilcoxon
-$p<10^{-8}$). IR3C's downstream advantage over SAINT and \Ithree on the pipeline as given is
-therefore an advantage in background behaviour, not in the reconstructed anatomy, and PSNR
-on the foreground of missing slices cannot see it. In practice the control is cheap,
-because the other three BraTS contrasts are fully acquired and give the brain mask.
+Without the brain mask, the ranking does not follow PSNR (Table~\ref{tab:bgmask}). SAINT is
+within 1\,dB of IR3C in PSNR on BraTS-GLI at $R=4$ and $R=8$ (Table~\ref{tab:uniform}) but
+falls to WT Dice of 0.831 and 0.816, with a complete miss (WT Dice 0) in some subjects.
+\Ithree, whose PSNR is close to linear interpolation, falls further, to 0.676 and 0.646. The
+cause lies outside the region that the image metrics score (Fig.~\ref{fig:seg}). The
+segmenter z-scores each input channel over its nonzero voxels, and the restored FLAIR maps
+any positive model output to at least the lower bound of the intensity window. A
+reconstruction that leaves low-level signal in the air around the head therefore adds those
+voxels to the normalisation as if they were tissue. SAINT does so for 25--28\% of the air
+voxels at $R=4$ and 8, but for only 0.9\% at $R=2$, where its Dice is normal; \Ithree for
+70--76\%, and DCSRN for 52\% at $R=4$, its worst factor. IR3C and the interpolants stay below
+2\%. Across all methods, factors and subjects, the Dice change produced by the brain mask
+has a rank correlation of 0.84 with the fraction of air made nonzero. With the mask, nothing
+inside the brain changes, yet the collapses disappear: SAINT recovers to WT Dice 0.987 and
+0.962 at $R=4$ and 8, and \Ithree\ to 0.983 and 0.952, and the complete misses vanish (the
+lowest subject is at 0.77 for SAINT and 0.70 for \Ithree, comparable to the hardest subjects
+of every other method). IR3C's downstream advantage over SAINT and \Ithree\ on the unmasked
+pipeline is therefore an advantage in background behaviour, not in the reconstructed
+anatomy, and PSNR on the foreground of missing slices cannot see it. In BraTS the mask is
+free, because the other three contrasts are fully acquired.
+
+Under slice rejection the brain-masked endpoint separates the methods
+(Table~\ref{tab:rejection-downstream}). IR3C has the highest WT and TC Dice in all four
+conditions. Its WT margin over the strongest comparator, bicubic interpolation in every
+condition, is 0.0035 and 0.0050 at $R=2$ (random and burst rejection) and 0.0082 and 0.0106
+at $R=4$, and it is higher in 94--95\% of subjects (Holm-adjusted $p<10^{-12}$ in every
+condition). As in PSNR, the margin is largest for burst rejection at the higher factor. With
+either workaround, SAINT and \Ithree\ are no more consistent than bicubic interpolation; the
+uniform-subset workaround is the weaker of the two at $R=4$. Enhancing tumour is again the
+exception: IR3C is best in two of the four conditions and below bicubic interpolation or
+SAINT with imputation in the other two. The PSNR advantage of IR3C under rejection therefore
+carries over to the segmentation, which does not happen on the uniform grid.
 
 \input{tables/tab_downstream.tex}
 
 \begin{figure*}[pos=!tp]
 \centering
 \includegraphics[width=\textwidth]{figs/fig6_downstream.pdf}
-\caption{Downstream segmentation consistency on BraTS-GLI (U0, $n=88$). Dice between the
-frozen network's prediction from reconstructed FLAIR and its prediction from complete FLAIR,
-for (a)~whole tumour, (b)~tumour core and (c)~enhancing tumour. The dotted line is the Dice
-obtained by re-saving and reloading the complete input. Error bars are 95\% confidence
-intervals across subjects.}
+\caption{Downstream segmentation consistency on BraTS-GLI (U0, $n=88$), with every FLAIR
+input brain-masked. Dice between the frozen network's prediction from reconstructed FLAIR
+and its prediction from complete FLAIR, for (a)~whole tumour, (b)~tumour core and
+(c)~enhancing tumour. The dotted line is the ceiling: the complete FLAIR sent through the same
+reconstruction path at each $R$. Error bars are 95\% confidence intervals across subjects.}
 \label{fig:downstream}
 \end{figure*}
 
 \input{tables/tab_bgmask.tex}
+
+\input{tables/tab_rejection_downstream.tex}
 
 \begin{figure*}[pos=!tp]
 \centering
@@ -931,10 +974,11 @@ the ranking depends on that draw, every BraTS-GLI test subject received five new
 irregular family at $R=4$, from the same generators with seeds disjoint from the training
 and test seeds (2{,}640 masks, frozen before any method was run). Re-scoring the shared test
 mask on three subjects through the same code reproduces the archived PSNR in all 90 cells
-($|\Delta|<2\times10^{-6}$\,dB). IR3C is best in every family (Table~\ref{tab:realisations}). Its
-margin over the strongest comparator, bicubic interpolation in every family, is
-$+2.19$ to $+2.78$\,dB, against $+2.31$ to $+2.73$\,dB on the shared mask, and it has the highest
-PSNR in 2{,}638 of the 2{,}640 (subject, realisation) pairs; the two exceptions are in U5. The
+($|\Delta|<2\times10^{-6}$\,dB). IR3C is best in every family (Table~\ref{tab:realisations}). SAINT and \Ithree\ were run on the same masks through the imputation workaround. Its
+margin over the strongest comparator (SAINT with imputation on U1 and U2, bicubic
+interpolation on U3--U6) is $+1.66$ to $+2.78$\,dB, against $+1.56$ to $+2.73$\,dB on the
+shared mask, and it has the highest PSNR in 2{,}638 of the 2{,}640 (subject, realisation)
+pairs; the two exceptions are in U5. The
 spread across realisations of one subject is similar for all methods. It is small for the
 evenly spread families (0.1--0.4\,dB on U1 and U2) and largest for the clustered family U4
 (1.3--1.7\,dB), whose draws differ most in where the long gaps fall.
@@ -1045,14 +1089,16 @@ background control shows why. The largest downstream failures, for SAINT and \It
 from voxels that no image metric in this paper scores: low-level output in the air around
 the head, which a nonzero-based intensity normalisation turns into apparent tissue. This is
 a property of the interaction between a reconstruction and a downstream pipeline, not of the
-anatomy inside the head. Once the air is set to zero, SAINT and IR3C are equally consistent
-with the complete-input segmentation. We therefore read the endpoint in two parts. On the
-pipeline as given, IR3C is the least disruptive method because it leaves the background
-clean, plausibly because its output starts from linear interpolation, which is exactly
+anatomy inside the head. Once the input is brain-masked, SAINT and IR3C are equally consistent
+with the complete-input segmentation on uniform sampling. We therefore read the endpoint in
+three parts. On the pipeline without a mask, IR3C is the least disruptive method because it
+leaves the background clean, plausibly because its output starts from linear interpolation, which is exactly
 zero in the air between zero-valued kept slices (the background loss term is not what keeps
-it clean; Table~\ref{tab:loss}). With a background control, which is easy to apply
-whenever a brain mask is available, the uniform-grid specialist is as good as IR3C at
-$R\le8$ on uniform sampling. Reconstruction studies with a downstream endpoint should report
+it clean; Table~\ref{tab:loss}). With a brain mask, which is easy to apply whenever
+other contrasts are fully acquired, the uniform-grid specialist is as good as IR3C at
+$R\le8$ on uniform sampling, and both are close to the ceiling of a perfect reconstruction
+at $R=2$. After slice rejection, with the same mask, IR3C is the most consistent method in
+94--95\% of subjects, so the crossover seen in PSNR also holds for the segmentation. Reconstruction studies with a downstream endpoint should report
 how they handle the background. The classical interpolants trail by more than 2\,dB in PSNR
 yet remain close to IR3C on Dice, because their errors are smooth. The loss-term ablation (Table~\ref{tab:loss}) shows the
 same from the training side: removing the structural term gives the highest PSNR of the
@@ -1104,9 +1150,10 @@ most accurate method on that grid and still lose its advantage once a modest fra
 acquired slices is rejected. IR3C combines a standard 3D U-Net with three simple ingredients:
 linear interpolation as an anchor with a zero-initialised correction, training across slice
 patterns and factors, and exact preservation of acquired slices. Across brain and knee MRI it is competitive on uniform
-sampling, better than every applicable method on irregular sampling, more robust under slice
-rejection, least disruptive to a downstream segmentation pipeline as given (a property of its
-clean background rather than of the anatomy, as a background control shows) and 5--55 times
+sampling, better than every comparator on irregular sampling, more robust under slice
+rejection, the most consistent input to a downstream segmentation after slice rejection
+(on uniform sampling with a brain mask it matches the specialist, and without the mask its
+advantage comes from a clean background rather than from the anatomy) and 5--55 times
 faster than
 the learned baselines. These results suggest that the slice patterns a method is trained and
 tested on deserve as much attention as network architecture in missing-slice reconstruction.

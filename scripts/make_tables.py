@@ -167,8 +167,11 @@ def tab_families():
     t = [r"\begin{table*}[pos=t]",
          r"\caption{PSNR (dB) by sampling family, pooled over $R\in\{2,4,8\}$. U0 is "
          r"uniform; U1--U6 are irregular (Section~\ref{sec:families}). SAINT and I$^3$Net "
-         r"are not defined off a regular grid and are scored on U0 only (---). The last row of each "
-         r"block is the paired difference between IR3C and the strongest applicable "
+         r"are not defined off a regular grid; on U1--U6 they are run through the imputation "
+         r"workaround used under slice rejection (Section~\ref{sec:baselines}): the stride-$R$ "
+         r"grid is filled with linearly interpolated slices where none was acquired, and the "
+         r"acquired slices are copied back. The last row of each "
+         r"block is the paired difference between IR3C and the strongest "
          r"comparator in that column, with its 95\% confidence interval. Bold marks the best "
          r"method per column. Standard deviations are given in Appendix~\ref{app:detail}." +
          (r" Shaded cells are pending.}" if C.USE_SAINR else "}"),
@@ -185,8 +188,7 @@ def tab_families():
         for nm in FAM_ROWS:
             for c in cols:
                 fams = C.NONUNIFORM if c == "U1--U6" else [c]
-                grid[(nm, c)] = (NA if nm in C.UNIFORM_ONLY and c != "U0" else
-                                 C.per_subject(ds, specs[nm], fams))
+                grid[(nm, c)] = C.per_subject(ds, specs[nm], fams)
         if k:
             t.append(r"\midrule")
         t.append(r"\multicolumn{9}{@{}l}{\textit{" + C.DS_LABEL[ds] + r"}} \\")
@@ -376,29 +378,42 @@ DS_FULL = ("IR3C, full budget", "IR3")
 DS_CSV = "runs/IR3C_MedIA_P2_matched_downstream/downstream_segmentation_per_volume.csv"
 
 
+#: P11: every FLAIR input (methods and reference) masked with the brain mask of the three
+#: fully acquired contrasts (T1c | T1n | T2w) before the frozen segmenter.
+DS_P11 = "runs/IR3C_MedIA_P11_brainmask_downstream/per_volume.csv"
+#: P14: ceiling = the ground-truth FLAIR through the reconstruction path at each R (U0
+#: keep-list, acquired slices copied back), same brain mask and reference as P11.
+DS_P14 = "runs/IR3C_MedIA_P14_roundtrip_ceiling/per_volume.csv"
+#: P13: the same brain-masked pipeline under slice rejection (p = 0.3).
+DS_P13 = "runs/IR3C_MedIA_P13_rejection_downstream/per_volume.csv"
+
+
 def tab_downstream():
-    d = pd.read_csv(os.path.join(C.ROOT, DS_CSV))
-    rt = d[d.method == "gt_roundtrip"]
-    floor = {k: rt[f"{k}_Dice"].mean() for k in ("WT", "TC", "ET")}
+    d = pd.read_csv(os.path.join(C.ROOT, DS_P11))
+    ce = pd.read_csv(os.path.join(C.ROOT, DS_P14))
     cols = [(k, R) for k in ("WT", "TC", "ET") for R in C.TRAIN_R]
+    ceil = {(k, R): ce[ce.R == R].set_index("subject_id")[f"{k}_dice"] for k, R in cols}
     vals = {}
     for nm, m in DS_METHODS + [DS_FULL]:
         for k, R in cols:
-            s = d[(d.method == m) & (d.R == R)].set_index("subject_id")[f"{k}_Dice"]
+            s = d[(d.method == m) & (d.R == R)].set_index("subject_id")[f"{k}_dice"]
             assert len(s) == 88, (m, k, R, len(s))
             vals[(nm, k, R)] = s
     best = {c: bold_idx([vals[(nm,) + c].mean() for nm, _ in DS_METHODS]) for c in cols}
     t = [r"\begin{table*}[pos=t]",
          r"\caption{Downstream segmentation consistency on BraTS-GLI (U0, $n=88$). A frozen "
          r"SegResNet receives the acquired T1, T1c and T2 volumes with complete or "
-         r"reconstructed FLAIR. Dice is computed against the same network's prediction on the "
+         r"reconstructed FLAIR. Every FLAIR input, including the complete one, is first masked "
+         r"with the brain mask of the three fully acquired contrasts, as a skull-stripped "
+         r"pipeline would do. Dice is computed against the same network's prediction on the "
          r"complete input, so it measures how far a reconstruction moves a fixed pipeline, not "
-         r"agreement with expert labels. Re-saving and reloading the complete volume gives "
-         r"WT/TC/ET Dice of " + f"{floor['WT']:.3f}/{floor['TC']:.3f}/{floor['ET']:.3f}" +
-         r", which is the pipeline's noise floor. WT: whole tumour; TC: tumour core; ET: "
-         r"enhancing tumour. IR3C is the budget-matched checkpoint used in all other tables; the "
-         r"last row gives the full-budget checkpoint (Table~\ref{tab:budget}) for reference and "
-         r"is excluded from the bold marking.}",
+         r"agreement with expert labels. The ceiling row passes the complete FLAIR through the "
+         r"same reconstruction path at each $R$ (intensity window and its inverse, acquired "
+         r"slices copied back), so it is the Dice of a perfect reconstruction; at $R=2$ SAINT "
+         r"and IR3C are within 0.001 of it. WT: whole tumour; TC: tumour core; ET: enhancing "
+         r"tumour. IR3C is the budget-matched checkpoint used in all other tables; the last row "
+         r"gives the full-budget checkpoint (Table~\ref{tab:budget}) for reference. Neither "
+         r"reference row is bolded.}",
          r"\label{tab:downstream}",
          r"\small",
          r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccccc@{}}",
@@ -406,7 +421,10 @@ def tab_downstream():
          r"& \multicolumn{3}{c}{WT Dice $\uparrow$} & \multicolumn{3}{c}{TC Dice $\uparrow$}"
          r" & \multicolumn{3}{c}{ET Dice $\uparrow$} \\",
          r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}",
-         "Method" + " & $R=2$ & $R=4$ & $R=8$" * 3 + r" \\", r"\midrule"]
+         "Method" + " & $R=2$ & $R=4$ & $R=8$" * 3 + r" \\", r"\midrule",
+         r"\textit{Ceiling (complete FLAIR)} & "
+         + " & ".join(r"\textit{" + f"{ceil[c].mean():.3f}" + "}" for c in cols) + r" \\",
+         r"\midrule"]
     for i, (nm, _) in enumerate(DS_METHODS):
         cells = []
         for c in cols:
@@ -418,16 +436,77 @@ def tab_downstream():
     t.append(nm + " & " + " & ".join(f"{vals[(nm,) + c].mean():.3f}" for c in cols) + r" \\")
     t += [r"\bottomrule", r"\end{tabular*}", r"\end{table*}", ""]
     C.write("tab_downstream.tex", "\n".join(t))
-    # paired IR3 vs linear and vs SAINT, WT
     out = {}
+    ir = "IR3C (ours)"
     for R in C.TRAIN_R:
-        out[R] = dict(lin=C.paired(vals[("IR3C (ours)", "WT", R)],
-                                   vals[("Linear", "WT", R)]),
-                      saint=C.paired(vals[("IR3C (ours)", "WT", R)],
-                                     vals[("SAINT", "WT", R)]))
-        out[R]["full"] = C.paired(vals[("IR3C (ours)", "WT", R)], vals[(DS_FULL[0], "WT", R)])
+        out[R] = dict(lin=C.paired(vals[(ir, "WT", R)], vals[("Linear", "WT", R)]),
+                      saint=C.paired(vals[(ir, "WT", R)], vals[("SAINT", "WT", R)]),
+                      full=C.paired(vals[(ir, "WT", R)], vals[(DS_FULL[0], "WT", R)]),
+                      ceil=C.paired(vals[(ir, "WT", R)], ceil[("WT", R)]),
+                      saint_ceil=C.paired(vals[("SAINT", "WT", R)], ceil[("WT", R)]),
+                      lin_ceil=C.paired(vals[("Linear", "WT", R)], ceil[("WT", R)]))
+        others = [nm for nm, _ in DS_METHODS if nm not in (ir, "SAINT")]
+        out[R]["others"] = {nm: C.paired(vals[(ir, "WT", R)], vals[(nm, "WT", R)])
+                            for nm in others}
+    floor = {c: ceil[c].mean() for c in cols}
     return floor, {k: {nm: vals[(nm,) + k].mean() for nm, _ in DS_METHODS + [DS_FULL]}
                    for k in cols}, out
+
+
+SRD_COND = [("R2_random_p30", 2, "random"), ("R2_burst_p30", 2, "burst"),
+            ("R4_random_p30", 4, "random"), ("R4_burst_p30", 4, "burst")]
+
+
+def tab_rejection_downstream():
+    """P13: downstream Dice under 30% slice rejection, same brain-masked pipeline as P11."""
+    d = pd.read_csv(os.path.join(C.ROOT, DS_P13))
+    meths = [m for m in C.SR_METHODS if m in set(d.method)]
+    regs = ("WT", "TC", "ET")
+    per = {(m, c, k): d[(d.method == m) & (d.cond == c)].set_index("subject_id")[f"{k}_dice"]
+           for m in meths for c, _, _ in SRD_COND for k in regs}
+    out = {}
+    for c, _, _ in SRD_COND:
+        others = [m for m in meths if m != "IR3C"]
+        ref = max(others, key=lambda m: per[(m, c, "WT")].mean())
+        out[c] = dict(ref=ref, **C.paired(per[("IR3C", c, "WT")], per[(ref, c, "WT")]))
+    for (c, _, _), pa in zip(SRD_COND, C.holm([out[c]["p"] for c, _, _ in SRD_COND])):
+        out[c]["padj"] = float(pa)
+    t = [r"\begin{table*}[pos=t]",
+         r"\caption{Downstream segmentation consistency under slice rejection (BraTS-GLI, "
+         r"$n=88$, 30\% of the acquired slices rejected). Pipeline, brain mask and reference "
+         r"as in Table~\ref{tab:downstream}; SAINT and I$^3$Net use the two workarounds of "
+         r"Section~\ref{sec:baselines}. Cells are mean Dice. The last row of each block is the "
+         r"paired WT difference between IR3C and the strongest comparator of that condition, "
+         r"the fraction of subjects in which IR3C has the higher WT Dice, and the "
+         r"Holm-adjusted Wilcoxon signed-rank $p$. Bold marks the best method per column.}",
+         r"\label{tab:rejection-downstream}", r"\small",
+         r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l" + "ccc" * 2 + r"@{}}",
+         r"\toprule"]
+    for j, blk in enumerate((SRD_COND[:2], SRD_COND[2:])):
+        if j:
+            t.append(r"\midrule")
+        t += [" & " + " & ".join(rf"\multicolumn{{3}}{{c}}{{$R={R}$, {p} rejection}}"
+                                 for _, R, p in blk) + r" \\",
+              r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}",
+              "Method & " + " & ".join(list(regs) * 2) + r" \\", r"\midrule"]
+        best = {(c, k): bold_idx([per[(m, c, k)].mean() for m in meths])
+                for c, _, _ in blk for k in regs}
+        for i, m in enumerate(meths):
+            cells = []
+            for c, _, _ in blk:
+                for k in regs:
+                    v = f"{per[(m, c, k)].mean():.3f}"
+                    cells.append(r"\textbf{" + v + "}" if best[(c, k)] == i else v)
+            nm = r"\textbf{IR3C (ours)}" if m == "IR3C" else C.SR_LABEL[m]
+            t.append(nm + " & " + " & ".join(cells) + r" \\")
+        t.append(r"\midrule")
+        t.append(r"WT $\Delta$ vs.\ best & " + " & ".join(
+            rf"\multicolumn{{3}}{{c}}{{{C.signed(out[c]['mean'], 4)}, wins "
+            rf"{100 * out[c]['win']:.0f}\%, $p={C.sci(out[c]['padj'])}$}}"
+            for c, _, _ in blk) + r" \\")
+    t += [r"\bottomrule", r"\end{tabular*}", r"\end{table*}", ""]
+    C.write("tab_rejection_downstream.tex", "\n".join(t))
+    return out
 
 
 # =========================================================================== anchor ablation
@@ -595,7 +674,8 @@ def tab_loss():
          r"budget; one seed per arm. PSNR (dB) and SSIM are over missing-slice foreground, "
          r"$R\in\{2,4,8\}$; SSIM is pooled over all families. Background haze is the mean "
          r"predicted intensity on missing-slice background voxels, U0 ($\times10^{-3}$). WT "
-         r"Dice is the downstream consistency of Table~\ref{tab:downstream} (U0, $n=88$). The "
+         r"Dice is the downstream consistency on the pipeline as given, without brain mask "
+         r"(column WT of Table~\ref{tab:bgmask}; U0, $n=88$). The "
          r"control \texttt{B0\_ir3c} is the same trained model as \texttt{A0\_ir3c} (seed 42) "
          r"in Table~\ref{tab:formulation}." +
          ("" if dd is not None else r" WT Dice of the ablation arms is pending.") + "}",
@@ -674,12 +754,23 @@ def tab_heldout():
 # =========================================================================== mask realisations
 P5_CELLS = os.path.join(C.ROOT, "runs/IR3C_MedIA_P5_realisations/cells_all.csv")
 P5_ROWS = [("linear", "Linear"), ("bicubic", "Bicubic"), ("DCSRNmix", "DCSRN"),
-           ("ArSSR", "ArSSR"), ("IR3C", "IR3C (ours)")]
+           ("SAINT_impute", "SAINT"), ("ArSSR", "ArSSR"), ("I3Net_impute", "I$^3$Net"),
+           ("IR3C", "IR3C (ours)")]
+# SAINT / I3Net on the same five P5 masks per subject, through workaround A (P12)
+P12_REAL = os.path.join(C.P12, "BraTS", "realisations")
+
+
+def p5_cells():
+    c = pd.read_csv(P5_CELLS)
+    w = pd.concat(pd.read_csv(os.path.join(P12_REAL, f)) for f in sorted(os.listdir(P12_REAL)))
+    w = w[w.method.isin(["SAINT_impute", "I3Net_impute"])]
+    w = w.rename(columns={"mask_family": "family", "psnr_masked": "psnr"})
+    return pd.concat([c, w[["subject", "family", "k", "method", "psnr"]]], ignore_index=True)
 
 
 def tab_realisations():
     fams = C.NONUNIFORM
-    c = pd.read_csv(P5_CELLS)
+    c = p5_cells()
     c = c[c.k >= 0]
     g = c.groupby(["method", "family", "subject"]).psnr
     mu, sd = g.mean(), g.std(ddof=1)            # within-subject mean / SD over realisations
@@ -688,7 +779,8 @@ def tab_realisations():
          r"subject receives five independent masks per family, drawn with seeds disjoint from "
          r"the training and test seeds, instead of one mask shared by all subjects. Cells are "
          r"the mean over subjects of the within-subject mean PSNR (dB); parentheses give the "
-         r"mean within-subject standard deviation across the five realisations. $\Delta$ is "
+         r"mean within-subject standard deviation across the five realisations. SAINT and "
+         r"I$^3$Net use the imputation workaround, as in Table~\ref{tab:families}. $\Delta$ is "
          r"the paired difference between IR3C and the strongest comparator in that column, "
          r"with its 95\% confidence interval across subjects; the shared-mask row repeats it "
          r"for the single test mask of Table~\ref{tab:families} at $R=4$. ``IR3C wins'' is the "
@@ -712,7 +804,8 @@ def tab_realisations():
     others = [m for m, _ in P5_ROWS if m != "IR3C"]
     specs = dict(C.method_specs("BraTS"))
     shared_names = {"linear": "Linear", "bicubic": "Bicubic", "ArSSR": "ArSSR",
-                    "DCSRNmix": "DCSRN", "IR3C": "IR3C"}
+                    "DCSRNmix": "DCSRN", "SAINT_impute": "SAINT",
+                    "I3Net_impute": "I$^3$Net", "IR3C": "IR3C"}
     d_real, ci, d_shared, wins, summary = [], [], [], [], {}
     for f in fams:
         ref = max(others, key=lambda m: mu[(m, f)].mean())
@@ -986,9 +1079,11 @@ def tab_vbm():
 
 # =========================================================================== background control
 def tab_bgmask():
-    """Downstream WT/TC/ET Dice with the archived FLAIR and with its air set to zero (P9)."""
+    """Air fraction and WT Dice of the pipeline as given (P9 = archived P2 files), against
+    the same reconstructions with the brain mask of the other three contrasts (P11)."""
     p = os.path.join(C.ROOT, "runs/IR3C_MedIA_P9_bgmask_downstream/bgmask_per_volume.csv")
     d = pd.read_csv(p)
+    m11 = pd.read_csv(os.path.join(C.ROOT, DS_P11))
     n_subj = int(d.subject_id.nunique())
     meths = [("linear", "Linear"), ("bicubic", "Bicubic"), ("DCSRN_mixed", "DCSRN"),
              ("SAINT", "SAINT"), ("I3Net", r"I$^3$Net"), ("IR3_matched", "IR3C (ours)")]
@@ -998,25 +1093,27 @@ def tab_bgmask():
          r"in the acquired FLAIR) that are nonzero in the restored reconstruction; the "
          r"segmenter z-scores each channel over its nonzero voxels, so these voxels change "
          r"its normalisation. WT Dice is against the network's prediction on the complete "
-         r"input, for the reconstruction as given (WT, as in Table~\ref{tab:downstream}) and "
-         r"after setting the air voxels to zero (WT$_{\mathrm{air}=0}$). Nothing inside the head is changed. "
-         r"Re-segmenting the unmodified reconstructions reproduces the archived Dice "
-         r"exactly.}",
+         r"input, for the pipeline as given, without a brain mask (WT), and with every FLAIR "
+         r"input masked by the brain mask of the three fully acquired contrasts "
+         r"(WT$_{\mathrm{brain}}$, as in Table~\ref{tab:downstream}). Re-segmenting the "
+         r"unmodified reconstructions reproduces the archived Dice exactly.}",
          r"\label{tab:bgmask}", r"\small",
          r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}l" + "ccc" * 3 + r"@{}}",
          r"\toprule",
          " & " + " & ".join(rf"\multicolumn{{3}}{{c}}{{$R={R}$}}" for R in (2, 4, 8)) + r" \\",
          r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}",
-         "Method & " + " & ".join([r"Air (\%)", "WT", r"WT$_{\mathrm{air}=0}$"] * 3)
+         "Method & " + " & ".join([r"Air (\%)", "WT", r"WT$_{\mathrm{brain}}$"] * 3)
          + r" \\", r"\midrule"]
     out = {}
     for m, nm in meths:
         cells = []
         for R in (2, 4, 8):
             z = d[(d.method == m) & (d.R == R)]
-            fr, a, b = 100 * z.bg_nonzero_frac.mean(), z.WT_dice_orig.mean(), z.WT_dice_bgmasked.mean()
-            cells += [f"{fr:.1f}", f"{a:.3f}", f"{b:.3f}"]
-            out[(m, R)] = (fr, a, b, len(z))
+            b11 = m11[(m11.method == m) & (m11.R == R)]
+            assert len(z) == len(b11) == n_subj, (m, R)
+            fr, a, bb = 100 * z.bg_nonzero_frac.mean(), z.WT_dice_orig.mean(), b11.WT_dice.mean()
+            cells += [f"{fr:.1f}", f"{a:.3f}", f"{bb:.3f}"]
+            out[(m, R)] = (fr, a, bb, len(z))
         t.append(nm + " & " + " & ".join(cells) + r" \\")
     t += [r"\bottomrule", r"\end{tabular*}", r"\end{table*}", ""]
     C.write("tab_bgmask.tex", "\n".join(t))
@@ -1032,17 +1129,18 @@ if __name__ == "__main__":
     facts["rejection"] = tab_rejection()
     tab_rejection_absolute()
     facts["downstream"] = tab_downstream()
+    facts["rejection_downstream"] = tab_rejection_downstream()
     facts["anchor"] = tab_anchor()
     tab_formulation()
     tab_loss()
     tab_heldout()
-    tab_realisations()
+    facts["realisations"] = tab_realisations()
     facts["backbone"] = tab_backbone()
     facts["cost"] = tab_cost()
     tab_detail()
     tab_budget()
     tab_vbm()
-    tab_bgmask()
+    facts["bgmask"] = tab_bgmask()
     facts["lpips"] = tab_lpips()
 
     # a plain-text digest of every number quoted in the prose, for cross-checking
@@ -1069,8 +1167,24 @@ if __name__ == "__main__":
         lines.append(f"DS WT R{R}: IR3-lin {pr['lin']['mean']:+.4f} p {pr['lin']['p']:.2g}; "
                      f"IR3-SAINT {pr['saint']['mean']:+.4f} p {pr['saint']['p']:.2g}; "
                      f"matched-full {pr['full']['mean']:+.4f} p {pr['full']['p']:.2g}")
+    for R, pr in dpaired.items():
+        lines.append(f"DS WT R{R}: IR3-ceil {pr['ceil']['mean']:+.4f}, SAINT-ceil "
+                     f"{pr['saint_ceil']['mean']:+.4f}, lin-ceil {pr['lin_ceil']['mean']:+.4f}; "
+                     f"SAINT win-vs-ceil {1 - pr['saint_ceil']['win']:.2f}; IR3 vs SAINT win "
+                     f"{pr['saint']['win']:.2f}; vs others "
+                     + ", ".join(f"{n} {v['mean']:+.4f} p {v['p']:.2g}"
+                                 for n, v in pr["others"].items()))
+    for c, r in facts["rejection_downstream"].items():
+        lines.append(f"SRDS {c}: IR3C-{r['ref']} {r['mean']:+.4f} [{r['lo']:+.4f},{r['hi']:+.4f}]"
+                     f" win {r['win']:.2f} padj {r['padj']:.2g}")
+    for (m, R), v in facts["bgmask"].items():
+        lines.append(f"BG {m} R{R}: air {v[0]:.1f}% WT {v[1]:.4f} WTbrain {v[2]:.4f}")
     for k, (a, f) in facts["anchor"].items():
         lines.append(f"ANCHOR {k}: raw {a:.3f} final {f:.3f}")
+    for f, r in facts["realisations"].items():
+        lines.append(f"REAL {f}: IR3C-{r['ref']} {r['delta']['mean']:+.3f} "
+                     f"[{r['delta']['lo']:+.3f},{r['delta']['hi']:+.3f}] shared IR3C-{r['shared_ref']} "
+                     f"{r['shared']['mean']:+.3f} win {r['win']:.3f}")
     for k, p in facts["backbone"].items():
         lines.append(f"BACKBONE {k}: {p['mean']:+.3f} [{p['lo']:+.3f},{p['hi']:+.3f}] win {p['win']:.2f}")
     for r in facts["cost"]:

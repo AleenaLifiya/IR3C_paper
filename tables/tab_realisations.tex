@@ -1,5 +1,5 @@
 \begin{table*}[pos=t]
-\caption{Sensitivity to the mask realisation (BraTS-GLI, $R=4$, $n=88$). Each subject receives five independent masks per family, drawn with seeds disjoint from the training and test seeds, instead of one mask shared by all subjects. Cells are the mean over subjects of the within-subject mean PSNR (dB); parentheses give the mean within-subject standard deviation across the five realisations. $\Delta$ is the paired difference between IR3C and the strongest comparator in that column, with its 95\% confidence interval across subjects; the shared-mask row repeats it for the single test mask of Table~\ref{tab:families} at $R=4$. ``IR3C wins'' is the fraction of the 440 (subject, realisation) pairs in which IR3C has the highest PSNR. Bold marks the best method per column.}
+\caption{Sensitivity to the mask realisation (BraTS-GLI, $R=4$, $n=88$). Each subject receives five independent masks per family, drawn with seeds disjoint from the training and test seeds, instead of one mask shared by all subjects. Cells are the mean over subjects of the within-subject mean PSNR (dB); parentheses give the mean within-subject standard deviation across the five realisations. SAINT and I$^3$Net use the imputation workaround, as in Table~\ref{tab:families}. $\Delta$ is the paired difference between IR3C and the strongest comparator in that column, with its 95\% confidence interval across subjects; the shared-mask row repeats it for the single test mask of Table~\ref{tab:families} at $R=4$. ``IR3C wins'' is the fraction of the 440 (subject, realisation) pairs in which IR3C has the highest PSNR. Bold marks the best method per column.}
 \label{tab:realisations}
 \small
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
@@ -9,12 +9,14 @@ Method & U1 & U2 & U3 & U4 & U5 & U6 \\
 Linear & 25.61 (0.20) & 24.67 (0.34) & 22.16 (0.87) & 19.38 (1.63) & 22.26 (0.95) & 21.52 (0.66) \\
 Bicubic & 25.79 (0.21) & 24.82 (0.35) & 22.20 (0.90) & 19.40 (1.68) & 22.30 (0.99) & 21.55 (0.68) \\
 DCSRN & 22.28 (0.09) & 21.90 (0.15) & 20.58 (0.53) & 18.74 (1.29) & 20.51 (0.60) & 20.20 (0.42) \\
+SAINT & 26.47 (0.34) & 24.86 (0.41) & 22.17 (0.88) & 19.37 (1.63) & 22.26 (0.96) & 21.52 (0.67) \\
 ArSSR & 23.44 (0.11) & 22.93 (0.20) & 21.36 (0.62) & 19.24 (1.35) & 21.50 (0.67) & 20.93 (0.48) \\
+I$^3$Net & 25.47 (0.20) & 24.45 (0.32) & 22.05 (0.84) & 19.38 (1.63) & 22.09 (0.92) & 21.44 (0.64) \\
 \textbf{IR3C (ours)} & \textbf{28.13} (0.19) & \textbf{27.01} (0.33) & \textbf{24.59} (0.80) & \textbf{22.18} (1.44) & \textbf{24.85} (0.79) & \textbf{23.98} (0.60) \\
 \midrule
-$\Delta$ vs.\ best comparator & $+$2.34 & $+$2.19 & $+$2.39 & $+$2.78 & $+$2.55 & $+$2.43 \\
-\quad 95\% CI & [2.13, 2.55] & [2.03, 2.35] & [2.27, 2.50] & [2.66, 2.90] & [2.40, 2.70] & [2.33, 2.54] \\
-$\Delta$, shared test mask & $+$2.36 & $+$2.32 & $+$2.31 & $+$2.73 & $+$2.47 & $+$2.52 \\
+$\Delta$ vs.\ best comparator & $+$1.66 & $+$2.15 & $+$2.39 & $+$2.78 & $+$2.55 & $+$2.43 \\
+\quad 95\% CI & [1.50, 1.81] & [2.02, 2.28] & [2.27, 2.50] & [2.66, 2.90] & [2.40, 2.70] & [2.33, 2.54] \\
+$\Delta$, shared test mask & $+$1.56 & $+$2.32 & $+$2.31 & $+$2.73 & $+$2.42 & $+$2.52 \\
 IR3C wins & 100.0\% & 100.0\% & 100.0\% & 100.0\% & 99.5\% & 100.0\% \\
 \bottomrule
 \end{tabular*}

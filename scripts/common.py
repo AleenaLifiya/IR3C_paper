@@ -62,6 +62,12 @@ SAINR = {
     "IXI": os.path.join(ROOT, "runs/IR3C_MedIA_P8_sainr/IXI/metrics/results_SA-INR.csv"),
 }
 
+# SAINT and I3Net on the irregular families U1-U6 (P12, IR3C_MedIA_experiments/
+# p12_uniform_workaround_families.py): the frozen uniform checkpoints run through workaround A
+# (stride-R grid filled by linear interpolation, acquired slices copied back), the same
+# imputation used under slice rejection. U0 stays the native model.
+P12 = os.path.join(ROOT, "runs/IR3C_MedIA_P12_uniform_workaround")
+
 # SA-INR is out of the manuscript (2026-11-23). Its results and code are kept; True restores it.
 USE_SAINR = False
 
@@ -84,8 +90,8 @@ def _method_specs(ds):
                 ("DCSRN", {"m": "DCSRN_mixed"}),
                 ("ArSSR", {"m": "ArSSR_slowlr"}),
                 ("SA-INR", {"m": "SA-INR"}),
-                ("I$^3$Net", {"m": "I3Net"}),
-                ("SAINT", {"m": "SAINT"}),
+                ("I$^3$Net", {"m": "I3Net", "irr": "I3Net_impute"}),
+                ("SAINT", {"m": "SAINT", "irr": "SAINT_impute"}),
                 ("IR3C", {"m": "IR3_matched"})]
     mix = ({2: "DCSRNmix_x2_besttrained", 4: "DCSRNmix_x4", 8: "DCSRNmix_x8"}
            if ds == "OAIZIB" else
@@ -98,12 +104,13 @@ def _method_specs(ds):
             ("DCSRN", {"per_R": mix}),
             ("ArSSR", {"m": "ArSSR_slowlr"}),
             ("SA-INR", {"m": "SA-INR"}),
-            ("I$^3$Net", {"m": "I3Net"}),
-            ("SAINT", {"m": "SAINT_rfn"}),
+            ("I$^3$Net", {"m": "I3Net", "irr": "I3Net_impute"}),
+            ("SAINT", {"m": "SAINT_rfn", "irr": "SAINT_impute"}),
             ("IR3C", {"m": "IR3C_matched"})]
 
 
-UNIFORM_ONLY = {"I$^3$Net", "SAINT"}          # undefined off a regular grid
+# natively undefined off a regular grid; on U1-U6 they are scored through workaround A (P12)
+UNIFORM_ONLY = {"I$^3$Net", "SAINT"}
 METRICS = ["psnr_masked", "ssim", "nmse", "mae"]
 
 _cache: dict = {}
@@ -120,6 +127,11 @@ def load(ds):
         m = m[(m.region == "missing") & (m.method == f"IR3C_{ds}")].copy()
         m["method"] = "IR3C_matched"
         d = pd.concat([d, m], ignore_index=True, sort=False)
+    w = pd.concat(pd.read_csv(os.path.join(P12, ds, "families", f))
+                  for f in sorted(os.listdir(os.path.join(P12, ds, "families"))))
+    w = w[w.method.isin(["SAINT_impute", "I3Net_impute"]) & w.mask_family.isin(NONUNIFORM)]
+    d = pd.concat([d, w.assign(region="missing", subject=w.subject.astype(str))],
+                  ignore_index=True, sort=False)
     if USE_SAINR and os.path.exists(SAINR[ds]):
         s = pd.read_csv(SAINR[ds], low_memory=False)
         d = pd.concat([d, s[s.region == "missing"]], ignore_index=True, sort=False)
@@ -129,7 +141,10 @@ def load(ds):
 
 def select(ds, spec, families=FAMILIES, Rs=TRAIN_R):
     d = load(ds)
-    if "m" in spec:
+    if "irr" in spec:
+        sub = pd.concat([d[(d.method == spec["m"]) & (d.mask_family == "U0")],
+                         d[(d.method == spec["irr"]) & d.mask_family.isin(NONUNIFORM)]])
+    elif "m" in spec:
         sub = d[d.method == spec["m"]]
     else:
         sub = pd.concat([d[(d.method == nm) & (d.R == R)] for R, nm in spec["per_R"].items()])
@@ -300,3 +315,9 @@ def write(name, text):
     with open(p, "w") as fh:
         fh.write(text)
     print("  tables/" + name)
+
+
+def sci(p):
+    """p-value in LaTeX math, e.g. 3\\times10^{-14}."""
+    m, e = f"{p:.0e}".split("e")
+    return rf"{m}\times10^{{{int(e)}}}"

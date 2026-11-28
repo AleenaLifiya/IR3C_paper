@@ -1,0 +1,40 @@
+\begin{table*}[pos=t]
+\caption{Downstream segmentation consistency under slice rejection (BraTS-GLI, $n=88$, 30\% of the acquired slices rejected). Pipeline, brain mask and reference as in Table~\ref{tab:downstream}; SAINT and I$^3$Net use the two workarounds of Section~\ref{sec:baselines}. Cells are mean Dice. The last row of each block is the paired WT difference between IR3C and the strongest comparator of that condition, the fraction of subjects in which IR3C has the higher WT Dice, and the Holm-adjusted Wilcoxon signed-rank $p$. Bold marks the best method per column.}
+\label{tab:rejection-downstream}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{$R=2$, random rejection} & \multicolumn{3}{c}{$R=2$, burst rejection} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & WT & TC & ET & WT & TC & ET \\
+\midrule
+Linear & 0.980 & 0.989 & 0.978 & 0.973 & 0.986 & 0.975 \\
+Bicubic & 0.983 & 0.989 & 0.979 & 0.975 & 0.987 & \textbf{0.976} \\
+DCSRN & 0.973 & 0.980 & 0.968 & 0.966 & 0.980 & 0.964 \\
+SAINT + imputation & 0.982 & 0.989 & 0.979 & 0.974 & 0.987 & 0.976 \\
+SAINT, uniform subset & 0.981 & 0.989 & 0.980 & 0.974 & 0.987 & 0.976 \\
+ArSSR & 0.979 & 0.987 & 0.974 & 0.972 & 0.984 & 0.970 \\
+I$^3$Net + imputation & 0.981 & 0.989 & 0.978 & 0.973 & 0.986 & 0.974 \\
+I$^3$Net, uniform subset & 0.980 & 0.988 & 0.977 & 0.973 & 0.986 & 0.974 \\
+\textbf{IR3C (ours)} & \textbf{0.986} & \textbf{0.992} & \textbf{0.981} & \textbf{0.980} & \textbf{0.988} & 0.967 \\
+\midrule
+WT $\Delta$ vs.\ best & \multicolumn{3}{c}{$+$0.0035, wins 95\%, $p=9\times10^{-14}$} & \multicolumn{3}{c}{$+$0.0050, wins 94\%, $p=9\times10^{-14}$} \\
+\midrule
+ & \multicolumn{3}{c}{$R=4$, random rejection} & \multicolumn{3}{c}{$R=4$, burst rejection} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & WT & TC & ET & WT & TC & ET \\
+\midrule
+Linear & 0.955 & 0.979 & 0.959 & 0.946 & 0.970 & 0.944 \\
+Bicubic & 0.959 & 0.981 & 0.960 & 0.951 & 0.972 & 0.947 \\
+DCSRN & 0.950 & 0.976 & 0.954 & 0.942 & 0.968 & 0.944 \\
+SAINT + imputation & 0.959 & 0.981 & \textbf{0.962} & 0.950 & 0.972 & 0.958 \\
+SAINT, uniform subset & 0.952 & 0.978 & 0.947 & 0.942 & 0.971 & 0.944 \\
+ArSSR & 0.957 & 0.980 & 0.959 & 0.949 & 0.972 & 0.948 \\
+I$^3$Net + imputation & 0.957 & 0.980 & 0.960 & 0.948 & 0.970 & 0.958 \\
+I$^3$Net, uniform subset & 0.945 & 0.975 & 0.943 & 0.935 & 0.968 & 0.941 \\
+\textbf{IR3C (ours)} & \textbf{0.967} & \textbf{0.984} & 0.954 & \textbf{0.962} & \textbf{0.973} & \textbf{0.964} \\
+\midrule
+WT $\Delta$ vs.\ best & \multicolumn{3}{c}{$+$0.0082, wins 95\%, $p=9\times10^{-14}$} & \multicolumn{3}{c}{$+$0.0106, wins 94\%, $p=9\times10^{-14}$} \\
+\bottomrule
+\end{tabular*}
+\end{table*}
