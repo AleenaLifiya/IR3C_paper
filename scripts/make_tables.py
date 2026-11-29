@@ -30,6 +30,15 @@ def bold_idx(vals, higher=True):
     return int(np.nanargmax(arr) if higher else np.nanargmin(arr))
 
 
+def bold_set(vals, higher=True, dec=2):
+    """Indices of the best value at the printed precision, so displayed ties are all bold."""
+    arr = np.array([np.nan if v is None else round(v, dec) for v in vals], float)
+    if np.all(np.isnan(arr)):
+        return set()
+    b = np.nanmax(arr) if higher else np.nanmin(arr)
+    return {i for i, v in enumerate(arr) if v == b}
+
+
 def star(p):
     """Significance marker after Holm correction."""
     return r"$^{\ast}$" if p < 0.05 else ""
@@ -76,7 +85,7 @@ def direct_u0(ds, R, metric):
     """A3_direct (seed 42) on U0 at factor R: the P3 BraTS scoring, or the fine-tuned run on
     OAIZIB / IXI-tiny. None while that run is pending."""
     if ds == "BraTS":
-        return C.p3_per_subject("A3_direct", ["U0"], [R], metric)
+        return C.p3_per_subject(A3_S42, ["U0"], [R], metric)
     d = C.load_a3ft(ds)
     if d is None:
         return None
@@ -139,7 +148,7 @@ def tab_uniform():
          r"column. The paired row reports IR3C minus SAINT in dB; an asterisk marks "
          r"$p<0.05$ (Wilcoxon signed-rank, Holm-corrected over the nine columns). "
          r"$^{\dagger}$The IR3C backbone trained to output the image directly (no anchor; "
-         r"\texttt{A3\_direct} of Table~\ref{tab:formulation}, seed 42), fine-tuned on OAIZIB "
+         r"\texttt{A3\_direct} of Table~\ref{tab:formulation}, seed 42, epoch 8 on BraTS-GLI), fine-tuned from its epoch-9 checkpoint on OAIZIB "
          r"and IXI-tiny with the IR3C protocol; it is not ranked. Shaded cells are pending.}",
          r"\label{tab:uniform}",
          r"\small",
@@ -526,7 +535,9 @@ def tab_anchor():
          r"\caption{Choice of anchor (BraTS-GLI, all families, $R\in\{2,4,8\}$, $n=88$). Each "
          r"model is trained from the same initial weights with identical data order; only the "
          r"interpolant used as the anchor changes. $\Delta$ is the paired difference to the "
-         r"linear-anchored model with its 95\% confidence interval.}",
+         r"linear-anchored model with its 95\% confidence interval. These models use the full "
+         r"25-epoch schedule (31,275 steps), not the matched budget, so the linear-anchored row "
+         r"is not the IR3C model of the other tables.}",
          r"\label{tab:anchor}",
          r"\small",
          r"\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}",
@@ -550,8 +561,14 @@ def tab_anchor():
 
 
 # =========================================================================== formulation (P3)
+# A3_direct seed 42 re-selected under the documented guardrail (linear SSIM - 0.01): epoch 8
+# instead of the harness-guardrail fallback epoch 9 (p3_evaluate.py @linguard, 2026-11-29).
+# Seeds 43/44 select the same checkpoint under both guardrails.
+A3_S42 = ("A3_direct@linguard"
+          if os.path.exists(os.path.join(C.P3_EVAL, "results_A3_direct@linguard.csv"))
+          else "A3_direct")
 P3_SEEDS = {"A0_ir3c": ["A0_ir3c", "A0_ir3c_s43", "A0_ir3c_s44"],
-            "A3_direct": ["A3_direct", "A3_direct_s43", "A3_direct_s44"],
+            "A3_direct": [A3_S42, "A3_direct_s43", "A3_direct_s44"],
             "C2_no_positional": ["C2_no_positional", "C2_no_positional_s43",
                                  "C2_no_positional_s44"]}
 # Table 9 columns: (key, families, factors, rejection)
@@ -583,6 +600,8 @@ def tab_formulation():
             ("Anchor, no geometry profiles", "C2_no_positional", r"\texttt{C2\_no\_positional}"),
             ("Anchor, binary mask profile only", "C4_binary_mask", r"\texttt{C4\_binary\_mask}"),
             ("Anchor, uniform-only training", "C1_uniform_only", r"\texttt{C1\_uniform\_only}$^{b}$"),
+            ("\\quad same, final checkpoint", "C1_uniform_only@final",
+             r"\texttt{C1\_uniform\_only}$^{c}$"),
             ("Anchor, single factor ($R=4$)", "C3_single_R", r"\texttt{C3\_single\_R}"),
             ("IR3C (full formulation)", "A0_ir3c", r"\texttt{A0\_ir3c}")]
     lin = {c[0]: _p3_col("A0_ir3c", c, "x0_psnr_masked").mean() for c in P3_COLS}
@@ -596,35 +615,40 @@ def tab_formulation():
          r"$R=16$ column (all families, out of distribution) and the rejection column ($R=4$ "
          r"uniform base, 30\% of interior acquired slices rejected in bursts). Arms with three "
          r"seeds are given as the mean over seeds, with the range of the seed means in "
-         r"brackets. $\Delta$ is the paired per-subject difference to IR3C on U1--U6, with its "
+         r"brackets below. $\Delta$ is the paired per-subject difference to IR3C on U1--U6, with its "
          r"95\% confidence interval. The IR3C row is retrained in the ablation harness and is "
          r"therefore not the same weights as the IR3C of the other tables. "
-         r"$^{a}$No trained checkpoint of the direct model meets the validation SSIM "
-         r"guardrail, so the checkpoint with the best validation PSNR is reported; its "
-         r"training loss is computed on the unclamped output. "
-         r"$^{b}$The selection rule returns the initial weights, which equal linear "
-         r"interpolation exactly; the best trained checkpoint (epoch 1) gives "
+         r"Checkpoints are selected by the rule of Section~\ref{sec:impl}. "
+         r"$^{a}$Trained with the loss computed on the unclamped output. "
+         r"$^{b}$Every trained checkpoint fails the SSIM guardrail, "
+         r"because SSIM on irregular validation masks falls after the first epoch "
+         r"(Fig.~\ref{fig:c1curve}); the rule therefore returns the initial weights, which "
+         r"equal linear interpolation exactly. The best trained checkpoint (epoch 1) gives "
          + f"{C1_best:.2f}" + r"\,dB pooled over all families and factors (linear: "
-         + f"{lin_all:.2f}" + r"\,dB).}",
+         + f"{lin_all:.2f}" + r"\,dB). $^{c}$The last checkpoint of the matched budget "
+         r"(epoch 10), with no selection.}",
          r"\label{tab:formulation}",
-         r"\footnotesize\setlength{\tabcolsep}{3pt}",
+         r"\scriptsize\setlength{\tabcolsep}{2.8pt}",
          r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llcccccccc@{}}",
          r"\toprule",
          r"Variant & Arm & Seeds & U0 & U1--U6 & U4 & $R=16$ & Rejection & "
-         r"$\Delta$ vs.\ IR3C (U1--U6) \\",
+         r"$\Delta$ (U1--U6) \\",
          r"\midrule",
          "Linear interpolation only & --- & --- & " +
          " & ".join(f"{lin[c[0]]:.2f}" for c in P3_COLS) + r" & --- \\"]
     info = {}
     for nm, arm, lab in rows:
         nseed = len(P3_SEEDS.get(arm, [arm]))
-        cells = []
+        if not os.path.exists(os.path.join(C.P3_EVAL, f"results_{arm}.csv")):
+            t.append(r"\pendrow " + f"{nm} & {lab} & {nseed} & " +
+                     " & ".join([r"\tbd"] * (len(P3_COLS) + 1)) + r" \\")
+            continue
+        cells, ranges = [], []
         for c in P3_COLS:
             v, seeds = _p3_seedavg(arm, c)
-            cell = f"{v.mean():.2f}"
-            if nseed > 1:
-                cell += r"\,{\scriptsize[" + f"{min(seeds):.2f}, {max(seeds):.2f}" + "]}"
-            cells.append(cell)
+            cells.append(f"{v.mean():.2f}")
+            # seed range on its own row, so the table fits the text width
+            ranges.append(r"{\scriptsize[" + f"{min(seeds):.2f}, {max(seeds):.2f}" + "]}")
             info[(arm, c[0])] = v.mean()
         if arm == "A0_ir3c":
             dcell = "---"
@@ -636,6 +660,9 @@ def tab_formulation():
                      .replace("[-", "[$-$").replace(", -", ", $-$"))
         name = r"\textbf{" + nm + "}" if arm == "A0_ir3c" else nm
         t.append(f"{name} & {lab} & {nseed} & " + " & ".join(cells) + f" & {dcell}" + r" \\")
+        if nseed > 1:
+            t[-1] += "[-0.5ex]"
+            t.append(r" & & & " + " & ".join(ranges) + r" & \\")
     t += [r"\bottomrule", r"\end{tabular*}", r"\end{table*}", ""]
     C.write("tab_formulation.tex", "\n".join(t))
     info["linear"] = lin
@@ -850,7 +877,8 @@ def tab_backbone():
          r"The anchor, input profiles, loss and training budget are identical; only the "
          r"network that predicts the correction changes. $\Delta$ is the paired difference to "
          r"the IR3C backbone on U1--U6. Parameter counts and multiply--accumulate operations "
-         r"(MACs) are for one full-volume forward pass.}",
+         r"(MACs) are for one full-volume forward pass. All backbones use the full 25-epoch "
+         r"schedule, not the matched budget.}",
          r"\label{tab:backbone}",
          r"\small",
          r"\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccccc@{}}",
@@ -928,7 +956,8 @@ def tab_detail():
               r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lcccc@{}}",
               r"\toprule", "Method & " + " & ".join(h for _, h, _, _ in mets) + r" \\",
               r"\midrule"]
-        best = {m: bold_idx([C.mean(vals[(nm, m)]) for nm in rows], hi) for m, _, hi, _ in mets}
+        best = {m: bold_set([C.mean(vals[(nm, m)]) for nm in rows], hi, dec)
+                for m, _, hi, dec in mets}
         for i, nm in enumerate(rows):
             if vals[(nm, "psnr_masked")] is None:
                 t.append(r"\pendrow " + nm + " & " + " & ".join([TBD] * len(mets)) + r" \\")
@@ -937,7 +966,7 @@ def tab_detail():
             for m, _, _, dec in mets:
                 mu, sd = C.mean_sd(vals[(nm, m)])
                 s = f"{mu:.{dec}f} $\\pm$ {sd:.{dec}f}"
-                cells.append(r"\textbf{" + s + "}" if best[m] == i else s)
+                cells.append(r"\textbf{" + s + "}" if i in best[m] else s)
             t.append(nm + " & " + " & ".join(cells) + r" \\")
         t += [r"\bottomrule", r"\end{tabular*}", r"\end{table*}", ""]
 
@@ -951,7 +980,7 @@ def tab_detail():
               r"\footnotesize",
               r"\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccc@{}}",
               r"\toprule", "Method & " + " & ".join(C.FAMILIES) + r" \\", r"\midrule"]
-        best = {f: bold_idx([C.mean(fv[(nm, f)]) for nm in frows]) for f in C.FAMILIES}
+        best = {f: bold_set([C.mean(fv[(nm, f)]) for nm in frows]) for f in C.FAMILIES}
         for i, nm in enumerate(frows):
             if fv[(nm, "U0")] is None:
                 t.append(r"\pendrow " + nm + " & " + " & ".join([TBD] * len(C.FAMILIES)) + r" \\")
@@ -960,7 +989,7 @@ def tab_detail():
             for f in C.FAMILIES:
                 mu, sd = C.mean_sd(fv[(nm, f)])
                 s = f"{mu:.2f} $\\pm$ {sd:.2f}"
-                cells.append(r"\textbf{" + s + "}" if best[f] == i else s)
+                cells.append(r"\textbf{" + s + "}" if i in best[f] else s)
             t.append(nm + " & " + " & ".join(cells) + r" \\")
         t += [r"\bottomrule", r"\end{tabular*}", r"\end{table*}", ""]
     C.write("tab_detail.tex", "\n".join(t))

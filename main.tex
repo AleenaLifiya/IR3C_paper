@@ -56,20 +56,31 @@
 \def\textpagefraction{.001}
 
 \shorttitle{Anchor, then correct: robust missing-slice MRI reconstruction}
-\shortauthors{[Authors]}
+\shortauthors{A.L. Jeffy et al.}
 
-\title[mode=title]{Anchor, then correct: what makes missing-slice MRI reconstruction
-robust to the slice pattern}
+\title[mode=title]{Anchor, then correct: robust missing-slice MRI reconstruction under
+irregular slice sampling}
 
-\author[1]{[First author]}[orcid=0000-0000-0000-0000]
+\author[1,2]{Aleena Lifiya Jeffy}[orcid=0009-0005-8728-2470]
 \cormark[1]
-\ead{[email]}
-\credit{[CRediT roles]}
-\affiliation[1]{organization={[Institution]},
-  city={[City]}, country={[Country]}}
+\ead{alifiya@ud.ac.ae}
 
-\author[1]{[Second author]}
-\credit{[CRediT roles]}
+\author[1]{Mohammed Q. Alkhatib}[orcid=0000-0003-4812-614X]
+\ead{mqalkhatib@ieee.org}
+
+\author[3]{Marouane Tliba}[orcid=0000-0002-1696-7764]
+
+\author[3]{Aladine Chetouani}[orcid=0000-0002-2066-4707]
+
+\author[1]{Nour Aburaed}[orcid=0000-0002-5906-0249]
+\ead{nour.aburaed@ieee.org}
+
+\affiliation[1]{organization={College of Engineering and IT, University of Dubai},
+  city={Dubai}, country={United Arab Emirates}}
+\affiliation[2]{organization={American University of Sharjah},
+  city={Sharjah}, country={United Arab Emirates}}
+\affiliation[3]{organization={L2TI, Universit\'e Sorbonne Paris Nord},
+  city={Villetaneuse}, country={France}}
 
 \cortext[1]{Corresponding author}
 
@@ -79,7 +90,7 @@ Learned through-plane MRI reconstruction is usually developed and tested on volu
 every $R$th slice is kept. In practice, the kept slices may be irregularly spaced, and slices
 corrupted by motion may be discarded after quality control. We pose missing-slice
 reconstruction for an arbitrary set of kept slices and ask what makes a learned model robust
-to the slice pattern. We study the question with IR3C, a standard 3D U-Net that predicts a
+to the slice pattern. We study the question with IR3C (interpolation-anchored residual 3D correction), a standard 3D U-Net that predicts a
 bounded correction to through-plane linear interpolation, starts from exactly that
 interpolation through a zero-initialised output layer, copies acquired slices to the output
 and is trained across slice patterns and reduction factors. We evaluate on brain T2-FLAIR
@@ -91,9 +102,9 @@ workarounds, by 1.2--2.3\,dB on both brain datasets and by 0.8--1.3\,dB on the k
 irregular sampling families it exceeds every comparator, including SAINT and I$^3$Net run
 through an imputation workaround, by 0.9--2.9\,dB, and leaving a
 family out of training costs at most 0.08\,dB, except for long clustered gaps. Ablations on
-all three datasets locate the robustness. Removing the anchor costs 1.7\,dB, a non-zero
-initial correction costs 0.9\,dB and uniform-only training gives no gain over interpolation,
-whereas the explicit slice-geometry inputs and the bound on the correction can be removed
+all three datasets locate the robustness. Removing the anchor costs 1.8\,dB, a non-zero
+initial correction costs 0.9\,dB, and uniform-only training improves uniform sampling but
+falls below interpolation on irregular sampling, whereas the explicit slice-geometry inputs and the bound on the correction can be removed
 without loss. In a downstream tumour segmentation, the largest Dice drops, for SAINT and
 I$^3$Net, are caused by low-level signal in the background outside the region that image
 metrics score, and they disappear when the input is brain-masked. With the mask, IR3C and
@@ -393,9 +404,11 @@ unconstrained. The contribution of each term is tested in Section~\ref{sec:pendi
 Table~\ref{tab:datasets} summarises the three datasets. \emph{BraTS-GLI} (BraTS 2023 adult
 glioma) provides co-registered, skull-stripped multi-contrast brain MRI
 \citep{menze2015brats,bakas2017brats,baid2021brats}. We reconstruct the T2-FLAIR volume along
-the axial axis. The 1251 subjects of the training release are used for training. Six
-subjects of the validation release are used for checkpoint selection, and 88 further
-validation-release subjects form the test set. BraTS-GLI is the development dataset and the
+the axial axis. The 1251 volumes (1133 patients) of the training release are used for training. Six
+volumes (four patients) of the validation release are used for checkpoint selection, and 88
+further validation-release volumes (82 patients) form the test set. One test volume is a
+later scan of a validation patient; removing it changes no value reported in this paper by
+more than 0.06\,dB and changes no ranking or significance marker. BraTS-GLI is the development dataset and the
 primary benchmark. \emph{OAIZIB} contains 507 knee DESS volumes from the Osteoarthritis
 Initiative \citep{peterfy2008oai,ambellan2019oaizib}. We reconstruct along the sagittal
 slice-select axis on the native grid and use the official 404/103 split, with 30 training
@@ -428,13 +441,21 @@ every position of the stride-$R$ grid without an acquired slice is filled by lin
 interpolation, the model is run at $R$, and the acquired slices are copied back.
 
 \paragraph{Matched budget.} All learned methods use the same subject partitions, masks,
-intensity range and scored voxels. No baseline received more than 12,510 optimiser steps of
-source training. IR3C is reported at the checkpoint reached after the same 12,510 steps
+intensity range and scored voxels. No baseline model received more than 12,510 optimiser
+steps of source training per training stage. SAINT trains its two stages separately, so it
+received 25,020 steps in total, and DCSRN and \Ithree train a separate model for each factor. IR3C is reported at the checkpoint reached after the same 12,510 steps
 (``matched budget'') in every comparison, including the transfer datasets, where it is
 fine-tuned from this checkpoint. The full 25-epoch IR3C model is reported only in
 Appendix~\ref{app:budget}; it is 0.45\,dB better on BraTS-GLI, so the matched comparison is
 conservative for IR3C. On OAIZIB and IXI-tiny, every learned method is fine-tuned on the same
-target training split within the same target budget.
+target training split within the same target budget. Equal budgets do not by themselves
+show that every comparator was trained to convergence, so Appendix~\ref{app:convergence}
+gives the validation curve of every training run. The final SAINT stage and \Ithree reach a
+plateau or stop early on validation on all three datasets, and SAINT, the strongest comparator, is more
+accurate than IR3C on uniform sampling, so its training was not limiting. ArSSR was still
+improving when its BraTS-GLI budget ran out, and DCSRN trained unstably on BraTS-GLI; we
+discuss both in Appendix~\ref{app:convergence} and treat their BraTS-GLI results as lower
+bounds for those architectures.
 
 \paragraph{Workarounds under rejection.} SAINT and \Ithree receive two prespecified
 workarounds when slices are rejected. In workaround A (\emph{imputation}), each rejected
@@ -450,8 +471,8 @@ missing slices.
 
 PSNR is computed from the squared error pooled over all foreground voxels of the missing
 slices of a volume. Kept slices are excluded, because every method copies them exactly and
-including them would inflate all scores. SSIM \citep{wang2004ssim} is computed per missing
-slice and averaged. NMSE and MAE use the same region. LPIPS \citep{zhang2018lpips} is
+including them would inflate all scores. SSIM \citep{wang2004ssim} is computed on every missing slice
+that contains enough foreground for the SSIM window and averaged over those slices. NMSE and MAE use the same region. LPIPS \citep{zhang2018lpips} is
 reported as a secondary metric in Appendix~\ref{app:detail}. This protocol was fixed before
 the comparison and is applied identically to every method. It matters: in a separate check,
 the same reconstruction scored between 26.0 and 46.0\,dB depending on the region,
@@ -461,22 +482,26 @@ should therefore not be compared with values reported elsewhere.
 \subsection{Statistical analysis}
 \label{sec:stats}
 
-The subject is the unit of analysis. For each table row, a subject's cells (factors,
+The test volume is the unit of analysis; we call it a subject. On BraTS-GLI, six of the 82
+test patients contribute two scans each, which we treat as separate subjects. For each table
+row, a subject's cells (factors,
 families or conditions) are averaged first, and the mean and standard deviation are then
 computed across subjects. Paired comparisons use per-subject differences and report the mean
 difference, its 95\% confidence interval from the $t$ distribution, the proportion of subjects
 in which IR3C is better, and the two-sided Wilcoxon signed-rank test \citep{wilcoxon1945}.
 Within each table, $p$-values are adjusted with the Holm procedure \citep{holm1979}. With 88
 to 103 paired subjects, very small differences can be significant, so we interpret effect
-sizes and confidence intervals rather than $p$-values alone.
+sizes and confidence intervals rather than $p$-values alone. The few $p$-values quoted in
+the text are unadjusted.
 
 \subsection{Downstream segmentation consistency}
 \label{sec:downstream-setup}
 
 A pretrained MONAI SegResNet \citep{myronenko2019segresnet,cardoso2022monai} for BraTS
 receives the acquired T1, T1c and T2 volumes with either the complete or a reconstructed
-FLAIR volume. The network is frozen and was never trained or tuned on any subject of this
-study. Dice for whole tumour (WT), tumour core (TC) and enhancing tumour (ET) is computed
+FLAIR volume. The network is frozen. It was trained on the labelled BraTS 2018 data, which are part of
+the BraTS 2023 training release used here to train the reconstruction models, and it was not
+trained or tuned on the validation release from which the test volumes are drawn. Dice for whole tumour (WT), tumour core (TC) and enhancing tumour (ET) is computed
 against the same network's prediction on the complete input. Because the test subjects come
 from the BraTS validation release, which has no public labels, this endpoint measures how
 much a reconstruction changes the output of a fixed pipeline. It does not measure
@@ -505,8 +530,9 @@ $\{2,4,8\}$ with probabilities 0.30, 0.35 and 0.35; half of the samples use a un
 and half use a fresh random mask from one of the six irregular families. Checkpoints are
 selected on validation PSNR, subject to validation SSIM not falling more than 0.01 below that
 of linear interpolation. For OAIZIB and IXI-tiny, the matched-budget BraTS-GLI model is
-fine-tuned on the target training split, with the learning rate chosen by a short probe on
-the target validation split and early stopping on validation PSNR. All experiments ran on a
+fine-tuned on the target training split (batch size 2 on OAIZIB, 4 on IXI-tiny), with the
+learning rate chosen
+by a short probe on the target validation split and early stopping on validation PSNR. All experiments ran on a
 single NVIDIA GB10 GPU.
 
 %% ================================================================= 5 RESULTS
@@ -529,13 +555,18 @@ the finest axis of the volume, so missing slices at $R=2$ and $R=4$ are spaced 4
 apart and closely resemble their neighbours. This is the regime for which slice-wise
 super-resolution on interleaved phases was designed. The other learned methods vary widely:
 \Ithree is close to linear interpolation on both brain datasets, and ArSSR and DCSRN are
-below linear interpolation at $R=2$ on BraTS-GLI. Among the methods that can be run on
+below linear interpolation at $R=2$ on BraTS-GLI. Their training curves show different
+reasons (Appendix~\ref{app:convergence}). \Ithree stopped early on validation, so more steps
+would not have helped it. ArSSR was still improving slowly at the end of its budget but
+remained 3.4\,dB below the matched IR3C on the same validation set, and DCSRN, which outputs
+the image directly, never exceeded linear interpolation on BraTS-GLI validation and
+oscillated by several decibels between checkpoints. Among the methods that can be run on
 irregular masks, IR3C is the best in every column of Table~\ref{tab:uniform}.
 
 The ``direct output'' row isolates the anchor on all three datasets. It is the IR3C network,
 trained on the same masks and fine-tuned with the same protocol, but asked to output the
 image instead of a correction to linear interpolation. It is below IR3C in every column of
-Table~\ref{tab:uniform}: by 1.2--2.9\,dB on BraTS-GLI, 1.6--2.4\,dB on IXI-tiny and
+Table~\ref{tab:uniform}: by 1.6--3.1\,dB on BraTS-GLI, 1.6--2.4\,dB on IXI-tiny and
 0.3\,dB on OAIZIB, and it falls below linear interpolation at $R=2$ on both brain
 datasets. On OAIZIB the gap is small but it is consistent: IR3C is better in every subject
 and condition at $R\in\{2,4,8\}$. The anchor therefore helps on all three datasets, most on
@@ -619,10 +650,11 @@ The classical methods behave differently from one another under irregular sampli
 global cubic spline is close to linear interpolation on U0 but falls below it on every irregular family of every dataset, by up to 5.3\,dB on OAIZIB U4, because a spline through irregularly
 spaced knots overshoots. Local bicubic interpolation remains close to linear interpolation.
 Among the learned methods, DCSRN gains little over linear interpolation even though it was
-trained on the same mixed masks as IR3C, which indicates that training on irregular masks
-alone is not sufficient. The formulation ablation (Section~\ref{sec:pending-form}) confirms
+trained on the same mixed masks as IR3C. Because DCSRN also trained unstably
+(Appendix~\ref{app:convergence}), this comparison alone does not show that training on
+irregular masks is insufficient. The formulation ablation (Section~\ref{sec:pending-form}) confirms
 this with the IR3C backbone itself: trained on the same masks without the anchor, it loses
-1.7\,dB of IR3C's 2.6\,dB gain over linear interpolation on U1--U6.
+1.8\,dB of IR3C's 2.6\,dB gain over linear interpolation on U1--U6.
 
 \input{tables/tab_families.tex}
 
@@ -854,21 +886,25 @@ harness, so the IR3C row (\texttt{A0\_ir3c}) is the appropriate reference here. 
 of IR3C differ by at most 0.09\,dB on U1--U6, which we take as the resolution of the
 single-seed arms. Every arm is trained for the matched budget of 12,510 steps and its
 checkpoint is chosen by the rule of Section~\ref{sec:impl}, with the untrained model (step 0)
-as a candidate. The rule needed two exceptions, both reported in Table~\ref{tab:formulation}.
-For the direct-output arm, no trained checkpoint meets the SSIM guardrail, and its step-0
-model is a randomly initialised network rather than an interpolant; we report its trained
-checkpoint with the highest validation PSNR. This arm is also trained without clamping its
+as a candidate.\footnote{The ablation harness first applied a stricter guardrail (0.01 below
+the validation SSIM of the 25-epoch IR3C model). Re-applying the rule of
+Section~\ref{sec:impl} selects the same checkpoint for every arm except one seed of the
+direct-output arm (epoch 8 instead of 9), which was re-scored; Table~\ref{tab:formulation}
+uses the re-scored checkpoint. The fine-tuned direct-output models of
+Table~\ref{tab:uniform} were initialised from the epoch-9 checkpoint, which is 0.13\,dB
+better on validation.} This arm is also trained without clamping its
 output to $[0,1]$, because a clamped direct output receives no gradient at voxels predicted
 outside that range; it is clamped at inference like every other arm. For uniform-only training, the rule selects step~0,
-which is exactly linear interpolation; the best trained checkpoint is given as a footnote.
+which is exactly linear interpolation; we explain this below and also report the final
+checkpoint.
 
 \paragraph{Anchor and initialisation.} Removing the anchor costs the most. The same network
-trained to output the image directly is 1.72\,dB [1.61, 1.83] below IR3C on U1--U6 and below
+trained to output the image directly is 1.79\,dB [1.67, 1.90] below IR3C on U1--U6 and below
 it in every column, including U0, $R=16$ and rejection. It remains above linear
-interpolation everywhere, by 0.9\,dB on U1--U6 and 1.8\,dB on U4, so a 3D U-Net trained on
+interpolation everywhere, by 0.8\,dB on U1--U6 and 1.7\,dB on U4, so a 3D U-Net trained on
 mixed masks does learn something about irregular sampling; the anchor makes that learning
 much more effective. The direct model is also the least stable: its three seeds span
-0.96\,dB on U1--U6, against 0.09\,dB for IR3C. A non-zero initial output layer, so that the
+0.98\,dB on U1--U6, against 0.09\,dB for IR3C. A non-zero initial output layer, so that the
 untrained model is no longer exactly linear interpolation, costs 0.87\,dB. Removing the
 $\tanh$ bound changes nothing measurable ($-0.01$\,dB). Fewer than 0.5\% of missing-slice
 voxels reach the bound in IR3C, or exceed it in the unbounded model, so the bound is a
@@ -890,10 +926,22 @@ gaps that occur in training. We keep the profiles in IR3C because they cost noth
 the geometry explicit, but we do not attribute IR3C's robustness to them.
 
 \paragraph{Training distribution.} What the network is trained on matters more than how the
-geometry is presented. Trained on uniform masks only, no checkpoint improves on linear
-interpolation on the validation set without failing the SSIM guardrail. The selected
-model is therefore linear interpolation, and its best trained checkpoint is no better
-either. Trained at a single factor ($R=4$), the model is the best of all arms at $R=4$ but
+geometry is presented. Trained on uniform masks only, the network does learn
+(Fig.~\ref{fig:c1curve}). On uniform validation masks its gain over linear interpolation
+rises steadily, to 2.47\,dB at the end of the matched budget, slightly more than IR3C
+(2.08\,dB). On the irregular validation masks the same checkpoints move the other way: PSNR
+falls below linear interpolation after the first epoch and keeps falling, to 1.96\,dB below
+it at epoch 10, and SSIM drops by 0.09 after one epoch and by 0.17 by the end, while the
+background haze of these outputs triples. The validation set, like the test set, contains
+every family, so every trained checkpoint fails the SSIM guardrail and the rule returns the
+step-0 model. The step-0 row of Table~\ref{tab:formulation} is therefore not a failure to
+train; it is the rule declining models that are worse than their own anchor on six of the
+seven families. The final checkpoint, scored on the test set without any selection, shows
+the same pattern: it is 3.01\,dB above linear interpolation on U0, 0.57\,dB more accurate than
+IR3C there, and 2.56\,dB below linear interpolation on U1--U6, where it is worse than linear
+interpolation in every test subject. Like SAINT, a model trained only on uniform sampling is
+the better specialist on the uniform grid and fails away from it. Uniform-only training is thus not merely unhelpful on irregular sampling; it is
+harmful, and increasingly so with training. Trained at a single factor ($R=4$), the model is the best of all arms at $R=4$ but
 loses 1.8\,dB at $R=2$ and 1.4\,dB at the unseen $R=16$. Under rejection on the $R=4$ base
 grid it matches IR3C, because that condition stays close to its training factor.
 
@@ -902,6 +950,20 @@ zero-initialised correction, combined with training on mixed families and factor
 not come from the explicit geometry profiles.
 
 \input{tables/tab_formulation.tex}
+
+\begin{figure*}[pos=!tp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_c1_curve.pdf}
+\caption{Validation curves of uniform-only training (\texttt{C1\_uniform\_only}) and of
+IR3C (\texttt{A0\_ir3c}, mixed training) over the matched budget, on the six BraTS-GLI
+validation subjects. (a)~PSNR and (b)~SSIM gain over linear interpolation, averaged within
+subject over $R\in\{2,4,8\}$, separately for uniform (U0, solid) and irregular (U1--U6,
+dashed) masks; bands are 95\% confidence intervals across subjects. Uniform-only training
+improves U0 as much as IR3C does while degrading every irregular family, which is why every
+trained checkpoint fails the SSIM guardrail and the selection rule returns the step-0 model
+(linear interpolation).}
+\label{fig:c1curve}
+\end{figure*}
 
 \subsubsection{Loss terms}
 \label{sec:pending-loss}
@@ -1057,12 +1119,13 @@ already provides a good estimate in smooth regions and is exact at the kept slic
 network only needs to learn the departure from local linearity. The anchor ablation supports
 this: the network absorbs most of a poor starting estimate, and the simplest anchor gives the
 best final model. The formulation ablation confirms it directly: without the anchor, the
-same network on the same masks loses two thirds of IR3C's gain over linear interpolation,
+same network on the same masks loses more than two thirds of IR3C's gain over linear interpolation,
 and a non-zero initial correction also costs accuracy. Second, the network must be trained
-on the variety of sampling it will meet. Uniform-only training gives no gain on irregular
-masks, and single-factor training does not extend to other factors. DCSRN, trained on the
-same mixed masks without an anchor, gains little over linear interpolation, so mixed-mask
-training is necessary but not sufficient. Contrary to our design intent, the explicit
+on the variety of sampling it will meet. Uniform-only training improves uniform sampling but
+falls below linear interpolation on irregular masks, increasingly so with training, and
+single-factor training does not extend to other factors. Trained on the same mixed masks
+without an anchor, the IR3C network itself loses most of its gain, so mixed-mask training
+is necessary but not sufficient. Contrary to our design intent, the explicit
 geometry profiles are not needed: removing them leaves the accuracy unchanged in all three
 BraTS-GLI seeds and on both transfer datasets, most likely because the sparse input and its
 linear interpolant already show where the gaps are.
@@ -1141,6 +1204,13 @@ and growing with sparsity and rejection, which is the largest net bias of all me
 $R=4$. In an earlier analysis of the full-budget model, a linear calibration fitted on
 validation subjects removed this offset; we did not repeat the calibration for the
 matched-budget model. IR3C should not be used for volumetry without such a correction.
+(vii)~Every comparator was trained under the same step budget with a short learning-rate
+probe, not a full hyperparameter search. Most runs reached a plateau
+(Appendix~\ref{app:convergence}), but ArSSR on BraTS-GLI was still improving when its budget
+ran out, ArSSR on OAIZIB stopped at a wall-clock limit after half its budget, and DCSRN
+trained unstably on BraTS-GLI after a three-point learning-rate probe. Better tuning could
+improve these two methods; it would not change the comparison with SAINT, the strongest
+comparator, whose curves are flat at the budget.
 
 %% ================================================================= 7 CONCLUSION
 \section{Conclusion}
@@ -1187,7 +1257,11 @@ published article.}
 
 \section*{Acknowledgements}
 The authors thank the organisers of BraTS, the IXI project and the Osteoarthritis Initiative,
-and the developers of MONAI. \authorfill{Funding sources and grant numbers; computing support.}
+and the developers of MONAI.
+
+\section*{Funding}
+The project is funded by the University of Dubai's internal research fund (project ID
+UDIRF2025P21).
 
 \bibliographystyle{cas-model2-names}
 \bibliography{references}
@@ -1241,6 +1315,67 @@ the window.}
 \label{app:vbm}
 
 \input{tables/tab_vbm.tex}
+
+\FloatBarrier
+\section{Training convergence of the learned methods}
+\label{app:convergence}
+
+Fig.~\ref{fig:convergence} shows the validation curve of every training run behind the
+learned rows of the paper, and Table~\ref{tab:convergence} summarises each run. All curves
+are taken from the logs written during training; nothing was retrained. Each method is
+validated on its own validation matrix (per-factor models at their factor, SAINT on uniform
+masks, the mask-agnostic models on every family), so curves are shown as the gain over linear
+interpolation on that same matrix.
+
+\paragraph{Runs that converged.} The refinement stage of SAINT, which produces its output,
+gains less than 0.03\,dB in the final quarter of every run. Its first stage was still rising
+on IXI-tiny (0.19\,dB) and slightly on OAIZIB (0.06\,dB), but the refinement stage trained on
+top of it is flat on both. \Ithree stopped early on validation for every factor on BraTS-GLI
+and for two of three on IXI-tiny, and its remaining curves are flat ($\le0.03$\,dB in the
+final quarter). For these two methods, a larger budget would not have
+changed the results. SAINT is also the comparator that beats IR3C on uniform sampling, which
+shows that the shared training harness can produce a strong competitor.
+
+\paragraph{ArSSR.} On BraTS-GLI, ArSSR was still improving when its 12,510-step budget ran out
+(0.25\,dB in the final quarter). It ended 1.14\,dB below linear interpolation on a validation
+set on which the matched IR3C is 2.23\,dB above it. Closing that 3.4\,dB gap at its final rate
+of improvement would take more than three times the budget again. On OAIZIB, ArSSR stopped
+at a wall-clock limit after 7,480 of its 14,960 steps, but its curve was already flat
+(0.005\,dB in the final quarter).
+
+\paragraph{DCSRN.} DCSRN outputs the image directly and was trained from scratch with the
+learning rate chosen by a three-point probe ($10^{-5}$, $10^{-4}$, $10^{-3}$, 1,251 steps
+each), held constant as in the original implementation. On BraTS-GLI its validation PSNR oscillates by up to 6\,dB between checkpoints and never
+exceeds that of linear interpolation; we report the best validated checkpoint of each factor.
+On IXI-tiny, fine-tuning improves it steadily but not above linear interpolation, and the
+SSIM guardrail rejects every fine-tuned checkpoint, so the best fine-tuned checkpoint is
+reported. Its results should be read as a lower bound for the architecture. The direct-output
+arm of the formulation ablation (\texttt{A3\_direct}, Section~\ref{sec:pending-form}) is a
+better-tuned network of the same kind: the IR3C backbone and optimiser asked to output the
+image. It is above linear interpolation on every family but 1.8\,dB below IR3C, and its seeds
+vary by almost 1\,dB, so the instability is a property of direct output rather than of the
+DCSRN implementation alone.
+
+\paragraph{IR3C.} The matched budget also truncates IR3C. Its BraTS-GLI curve was still rising
+at 12,510 steps (0.15\,dB in the final quarter), and the full schedule is 0.45\,dB better on
+test (Appendix~\ref{app:budget}). On OAIZIB, IR3C stopped early after 11,968 steps, fewer than
+the 14,960 given to the baselines.
+
+\begin{figure}[pos=!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/figA_convergence.pdf}
+\caption{Validation curves of every learned method (columns) on each dataset (rows): gain
+in validation PSNR over linear interpolation on the method's own validation matrix, against
+optimiser step. BraTS-GLI is training from scratch; OAIZIB and IXI-tiny are fine-tuning of
+the BraTS-GLI model. Per-factor models are drawn with separate line styles, and the two
+SAINT stages likewise. Circles mark the checkpoint used in the paper; the dotted vertical
+line marks the baseline step budget (for BraTS-GLI IR3C, the matched budget; its curve
+continues to the full schedule). Values below $-8$\,dB are drawn at $-8$\,dB. Curves are
+macro means over the validation subjects and carry no confidence interval.}
+\label{fig:convergence}
+\end{figure}
+
+\input{tables/tab_convergence.tex}
 
 \FloatBarrier
 \section{Training budget}

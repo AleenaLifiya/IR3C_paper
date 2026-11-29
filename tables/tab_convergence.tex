@@ -1,0 +1,43 @@
+\begin{table}[pos=!htbp]
+\caption{Training convergence of every learned method on validation data. BraTS-GLI is source training from scratch; OAIZIB and IXI-tiny are fine-tuning of each method's own BraTS-GLI model. Gain is validation PSNR (dB) minus that of linear interpolation on the same validation matrix. ``Late'' is the best gain in the final quarter of the steps run minus the best gain before it; a positive value means the model was still improving when training stopped. For BraTS-GLI IR3C, the run continued to 31,275 steps; the row describes the matched-budget checkpoint used in every comparison (``Late'' within the first 12,510 steps). $^{\dagger}$Best fine-tuned checkpoint, reported because the SSIM guardrail rejected every fine-tuned checkpoint (the rule would return the un-fine-tuned model).}
+\label{tab:convergence}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrrlrrr@{}}
+\toprule
+Dataset & Method & Model & Budget & Run & Stop & Selected & Gain & Late \\
+\midrule
+BraTS-GLI & DCSRN & $\times2$ & 12,510 & 12,510 & budget & 8,757 & $-$6.03 & $-$0.54 \\
+ & DCSRN & $\times4$ & 12,510 & 12,510 & budget & 10,008 & $-$1.36 & $+$0.38 \\
+ & DCSRN & $\times8$ & 12,510 & 12,510 & budget & 8,757 & $-$0.61 & $-$1.07 \\
+ & SAINT & MSR & 12,510 & 12,510 & budget & 11,259 & $+$1.88 & $+$0.40 \\
+ & SAINT & RFN & 12,510 & 12,510 & budget & 11,259 & $+$1.90 & $+$0.01 \\
+ & ArSSR & --- & 12,510 & 12,510 & budget & 12,510 & $-$1.14 & $+$0.25 \\
+ & I$^3$Net & $\times2$ & 12,510 & 10,008 & early stop, patience 4 & 5,004 & $+$0.34 & $-$0.02 \\
+ & I$^3$Net & $\times4$ & 12,510 & 11,259 & early stop, patience 4 & 6,255 & $+$0.10 & $-$0.01 \\
+ & I$^3$Net & $\times8$ & 12,510 & 8,757 & early stop, patience 4 & 3,753 & $+$0.20 & $-$0.04 \\
+ & IR3C & --- & 12,510 & 12,510 & matched budget & 12,510 & $+$2.23 & $+$0.15 \\
+\midrule
+OAIZIB & DCSRN & $\times2$ & 14,960 & 14,960 & budget & 11,968$^{\dagger}$ & $-$0.08 & $+$0.17 \\
+ & DCSRN & $\times4$ & 14,960 & 14,960 & budget & 11,968 & $+$0.46 & $+$0.15 \\
+ & DCSRN & $\times8$ & 14,960 & 14,960 & budget & 13,464 & $+$0.59 & $+$0.17 \\
+ & SAINT & MSR & 14,960 & 14,960 & budget & 14,960 & $+$2.02 & $+$0.06 \\
+ & SAINT & RFN & 14,960 & 14,960 & budget & 13,464 & $+$2.14 & $+$0.03 \\
+ & ArSSR & --- & 14,960 & 7,480 & wall-clock limit & 7,480 & $+$1.32 & 0.00 \\
+ & I$^3$Net & $\times2$ & 14,960 & 14,960 & budget & 14,960 & $+$0.98 & 0.00 \\
+ & I$^3$Net & $\times4$ & 14,960 & 14,960 & budget & 14,960 & $+$1.25 & 0.00 \\
+ & I$^3$Net & $\times8$ & 14,960 & 14,960 & budget & 11,968 & $+$1.44 & $+$0.02 \\
+ & IR3C & --- & 14,960 & 11,968 & early stop, patience 6 & 10,846 & $+$2.39 & $+$0.04 \\
+\midrule
+IXI-tiny & DCSRN & $\times2$ & 4,360 & 4,360 & budget & 4,033$^{\dagger}$ & $-$2.14 & $+$0.44 \\
+ & DCSRN & $\times4$ & 4,360 & 4,360 & budget & 4,251$^{\dagger}$ & $-$0.81 & $+$0.22 \\
+ & DCSRN & $\times8$ & 4,360 & 1,308 & early stop, patience 6 & 654$^{\dagger}$ & $-$1.06 & $-$0.23 \\
+ & SAINT & MSR & 4,360 & 4,360 & budget & 4,251 & $+$4.49 & $+$0.19 \\
+ & SAINT & RFN & 4,360 & 1,308 & early stop, patience 6 & 654 & $+$4.51 & 0.00 \\
+ & ArSSR & --- & 4,360 & 4,360 & budget & 4,251 & $+$1.72 & $+$0.21 \\
+ & I$^3$Net & $\times2$ & 4,360 & 4,251 & early stop, patience 6 & 3,597 & $+$0.52 & $+$0.02 \\
+ & I$^3$Net & $\times4$ & 4,360 & 763 & early stop, patience 6 & 109 & $+$0.15 & $-$0.11 \\
+ & I$^3$Net & $\times8$ & 4,360 & 4,360 & budget & 4,033 & $+$0.37 & 0.00 \\
+ & IR3C & --- & 4,360 & 4,360 & budget & 4,142 & $+$3.66 & $+$0.04 \\
+\bottomrule
+\end{tabular*}
+\end{table}

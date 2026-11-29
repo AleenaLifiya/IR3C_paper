@@ -1,5 +1,5 @@
 \begin{table*}[pos=t]
-\caption{Reconstruction on uniform sampling (U0). Values are means across test subjects; standard deviations are given in Appendix~\ref{app:detail}. Only missing slices inside the foreground mask are scored. Bold marks the best method per column. The paired row reports IR3C minus SAINT in dB; an asterisk marks $p<0.05$ (Wilcoxon signed-rank, Holm-corrected over the nine columns). $^{\dagger}$The IR3C backbone trained to output the image directly (no anchor; \texttt{A3\_direct} of Table~\ref{tab:formulation}, seed 42), fine-tuned on OAIZIB and IXI-tiny with the IR3C protocol; it is not ranked. Shaded cells are pending.}
+\caption{Reconstruction on uniform sampling (U0). Values are means across test subjects; standard deviations are given in Appendix~\ref{app:detail}. Only missing slices inside the foreground mask are scored. Bold marks the best method per column. The paired row reports IR3C minus SAINT in dB; an asterisk marks $p<0.05$ (Wilcoxon signed-rank, Holm-corrected over the nine columns). $^{\dagger}$The IR3C backbone trained to output the image directly (no anchor; \texttt{A3\_direct} of Table~\ref{tab:formulation}, seed 42, epoch 8 on BraTS-GLI), fine-tuned from its epoch-9 checkpoint on OAIZIB and IXI-tiny with the IR3C protocol; it is not ranked. Shaded cells are pending.}
 \label{tab:uniform}
 \small
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccccccc@{}}
@@ -15,7 +15,7 @@ DCSRN & 19.73 & 22.53 & 20.27 & 20.58 & 19.40 & 18.13 & 23.53 & 20.85 & 16.85 \\
 SAINT & \textbf{33.37} & 28.56 & 23.23 & \textbf{22.89} & 21.34 & 19.83 & \textbf{33.27} & \textbf{27.30} & 22.86 \\
 ArSSR & 25.07 & 23.79 & 21.43 & 21.75 & 20.46 & 19.12 & 26.32 & 23.80 & 21.41 \\
 I$^3$Net & 30.37 & 26.32 & 22.12 & 22.02 & 20.26 & 18.98 & 28.63 & 22.72 & 18.95 \\
-3D U-Net, direct output$^{\dagger}$ & 29.67 & 26.57 & 22.97 & 22.22 & 21.02 & 19.96 & 27.17 & 23.40 & 21.43 \\
+3D U-Net, direct output$^{\dagger}$ & 29.46 & 26.32 & 22.64 & 22.22 & 21.02 & 19.96 & 27.17 & 23.40 & 21.43 \\
 \textbf{IR3C (ours)} & 32.56 & \textbf{29.01} & \textbf{24.21} & 22.52 & \textbf{21.35} & \textbf{20.27} & 29.57 & 25.27 & \textbf{23.00} \\
 \midrule
 \multicolumn{10}{@{}l}{\textit{SSIM $\uparrow$}} \\
@@ -25,7 +25,7 @@ DCSRN & 0.925 & 0.743 & 0.874 & 0.363 & 0.278 & 0.220 & 0.910 & 0.841 & 0.582 \\
 SAINT & \textbf{0.991} & \textbf{0.975} & 0.935 & 0.473 & 0.393 & 0.328 & \textbf{0.990} & \textbf{0.956} & 0.876 \\
 ArSSR & 0.983 & 0.963 & 0.931 & 0.420 & 0.356 & 0.303 & 0.976 & 0.930 & 0.860 \\
 I$^3$Net & 0.985 & 0.966 & 0.922 & 0.427 & 0.339 & 0.283 & 0.967 & 0.882 & 0.733 \\
-3D U-Net, direct output$^{\dagger}$ & 0.976 & 0.954 & 0.912 & 0.462 & 0.392 & 0.340 & 0.959 & 0.903 & 0.851 \\
+3D U-Net, direct output$^{\dagger}$ & 0.976 & 0.954 & 0.917 & 0.462 & 0.392 & 0.340 & 0.959 & 0.903 & 0.851 \\
 \textbf{IR3C (ours)} & 0.987 & 0.973 & \textbf{0.944} & \textbf{0.479} & \textbf{0.412} & \textbf{0.358} & 0.973 & 0.934 & \textbf{0.892} \\
 \midrule
 $\Delta$PSNR, IR3C $-$ SAINT & $-$0.81$^{\ast}$ & $+$0.46$^{\ast}$ & $+$0.98$^{\ast}$ & $-$0.37$^{\ast}$ & $+$0.01$^{\ast}$ & $+$0.44$^{\ast}$ & $-$3.70$^{\ast}$ & $-$2.02$^{\ast}$ & $+$0.14$^{\ast}$ \\
